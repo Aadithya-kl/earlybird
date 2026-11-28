@@ -2,11 +2,13 @@ package io.github.yuvrajtiwary.earlybird.telegram;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.github.yuvrajtiwary.earlybird.matching.RecentMatches;
 import io.github.yuvrajtiwary.earlybird.persistence.AlertRepository.UserStats;
 import io.github.yuvrajtiwary.earlybird.persistence.Profile;
 import io.github.yuvrajtiwary.earlybird.persistence.RoleCategory;
 import io.github.yuvrajtiwary.earlybird.profiles.ResumeFacts;
 import io.github.yuvrajtiwary.earlybird.support.HtmlBalance;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -66,6 +68,41 @@ class TextsTest {
         assertThat(Labels.experience(9)).isEqualTo("2–3 years");
     }
 
+    private static final Instant NOW = Instant.parse("2026-11-29T12:00:00Z");
+
+    private static RecentMatches.OpenMatch openMatch(String title, String company, String url, Instant postedAt) {
+        return new RecentMatches.OpenMatch(title, company, url, List.of("Bengaluru"), "Bengaluru, India", "hybrid", 72, postedAt);
+    }
+
+    /** Issue #14: /jobs lists each match with a direct link, its place, score and age (when known). */
+    @Test
+    void jobsListsEachMatchWithItsDirectLink() {
+        String text = Texts.jobs(List.of(
+                openMatch("Software Engineer I", "AiPrise", "https://jobs.ashbyhq.com/aiprise/1", NOW.minus(Duration.ofDays(3))),
+                openMatch("Associate Engineer", "Brillio", "https://jobs.lever.co/brillio-2/2", null)), NOW);
+
+        assertThat(text).isEqualTo("""
+                <b>Your best open matches</b>
+                2 open jobs from the last 30 days, best first.
+
+                <b><a href="https://jobs.ashbyhq.com/aiprise/1">Software Engineer I</a></b>
+                AiPrise · Bengaluru · Hybrid
+                72% match · posted 3 days ago
+
+                <b><a href="https://jobs.lever.co/brillio-2/2">Associate Engineer</a></b>
+                Brillio · Bengaluru · Hybrid
+                72% match
+
+                <i>New jobs still reach you as alerts the moment they go live.</i>""");
+    }
+
+    @Test
+    void jobsWithNothingOpenSuggestsWideningTheSearch() {
+        assertThat(Texts.jobs(List.of(), NOW)).contains("Nothing open matches", "/prefs");
+        assertThat(Texts.help()).contains("/jobs");
+        assertThat(Commands.MENU).extracting(c -> c.command()).contains("jobs");
+    }
+
     @Test
     void onboardingStepsShowTheirProgress() {
         assertThat(Texts.stepRoles())
@@ -97,7 +134,8 @@ class TextsTest {
                 Texts.stats(new UserStats(0, 0, 0, 0, 0, 0, null)), Texts.stats(new UserStats(1, 1, 0, 1, 1, 0, "K<8s>")),
                 Texts.help(), Texts.confirmDelete(), Texts.deleted(), Texts.keptEverything(), Texts.needStart(),
                 Texts.finishSetupFirst(), Texts.paused(), Texts.unpaused(), Texts.unknownCommand(), Texts.notACommand(),
-                Texts.sendPdfFirst(), Texts.slowDown()));
+                Texts.sendPdfFirst(), Texts.slowDown(), Texts.jobs(List.of(), NOW),
+                Texts.jobs(List.of(openMatch("<Lead>", "R&D", "https://x.com/?a=<b>", null)), NOW)));
         for (var reason : io.github.yuvrajtiwary.earlybird.profiles.ResumeAnalyzer.ResumeException.Reason.values()) {
             all.add(Texts.resumeProblem(reason));
         }

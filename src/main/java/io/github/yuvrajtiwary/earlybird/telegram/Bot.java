@@ -36,6 +36,8 @@ class Bot {
     /** 30 commands a minute: a burst of 30, refilling at one every 2 seconds. */
     static final Bandwidth PER_USER = new Bandwidth(30, 0.5);
     private static final Bandwidth SLOW_DOWN_NOTICE = new Bandwidth(1, 1.0 / 30);
+    /** How many open matches /jobs lists (issue #14). */
+    static final int JOBS_SHOWN = 5;
 
     private final TelegramApi api;
     private final UserRepository users;
@@ -122,6 +124,8 @@ class Bot {
             case "help" -> api.sendMessage(chatId, Texts.help(), null);
             case "prefs" -> ifOnboarded(onboarded, chatId, () -> flows.showPrefs(user, chatId));
             case "skills" -> ifOnboarded(onboarded, chatId, () -> skills(user, chatId, command.args()));
+            case "jobs" -> ifOnboarded(onboarded, chatId, () ->
+                    api.sendMessage(chatId, Texts.jobs(flows.openMatches(user, JOBS_SHOWN), clock.instant()), null));
             case "upload" -> ifOnboarded(onboarded, chatId, () -> resume.prompt(user, chatId));
             case "pause" -> ifOnboarded(onboarded, chatId, () -> {
                 users.updateStatus(user.id(), User.Status.PAUSED);
