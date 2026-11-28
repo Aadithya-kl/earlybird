@@ -52,7 +52,7 @@ class NotifierTest {
         Alert alert = new Alert(id, 7, Ids.newId(), 80, List.of("Java"), List.of(), Alert.Mode.INSTANT, status,
                 Instant.now(), null, null, null, null);
         when(alerts.findDelivery(id)).thenReturn(Optional.of(new Delivery(alert, 42, userStatus, 10, "Backend Engineer",
-                "Acme", "https://x", "Bengaluru", Instant.now(), closedAt, List.of(), "onsite", null, null, List.of("Java"), "acme.com")));
+                "Acme", "https://x", "Bengaluru", Instant.now(), closedAt, List.of(), "onsite", null, null, List.of("Java"), "acme.com", null)));
         when(caps.tryReserve(anyLong(), eq(10))).thenReturn(true);
         when(alerts.claimForSending(id)).thenReturn(true);
     }

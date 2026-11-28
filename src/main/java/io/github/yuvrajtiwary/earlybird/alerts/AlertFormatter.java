@@ -72,7 +72,11 @@ public class AlertFormatter {
         if (years != null) {
             facts.add(years);
         }
-        facts.add(ago(d.firstSeenAt(), now));
+        if (!recent) {
+            facts.add(ago(d.firstSeenAt(), now)); // a live alert: how long since the job appeared
+        } else if (d.publishedAt() != null) {
+            facts.add("posted " + ago(d.publishedAt(), now)); // may predate our first sight of it (issue #14)
+        }
         text.append(String.join(" · ", facts));
 
         if (!a.matchedSkills().isEmpty()) {
@@ -85,7 +89,7 @@ public class AlertFormatter {
             text.append("\nThe posting doesn't list specific skills.");
         }
         if (recent) {
-            text.append("\n\n<i>A recent match from the last 2 days</i>");
+            text.append("\n\n<i>One of your best open matches right now</i>");
         }
         return text.toString();
     }
@@ -135,14 +139,18 @@ public class AlertFormatter {
         return text.append("\n<i>Change your threshold with /prefs</i>").toString();
     }
 
-    /** "Bengaluru · Hybrid": the cities we tagged (at most 3), else the board's own text, plus the work mode. */
     static String place(Delivery d) {
+        return place(d.cities(), d.locationRaw(), d.workMode());
+    }
+
+    /** "Bengaluru · Hybrid": the cities we tagged (at most 3), else the board's own text, plus the work mode. */
+    public static String place(List<String> cities, String locationRaw, String workMode) {
         List<String> parts = new ArrayList<>();
-        String place = d.cities().isEmpty() ? d.locationRaw() : String.join(", ", d.cities().subList(0, Math.min(3, d.cities().size())));
+        String place = cities.isEmpty() ? locationRaw : String.join(", ", cities.subList(0, Math.min(3, cities.size())));
         if (place != null && !place.isBlank()) {
             parts.add(place);
         }
-        String mode = switch (d.workMode() == null ? "unknown" : d.workMode()) {
+        String mode = switch (workMode == null ? "unknown" : workMode) {
             case "remote" -> "Remote";
             case "hybrid" -> "Hybrid";
             case "onsite" -> "On-site";
@@ -161,7 +169,7 @@ public class AlertFormatter {
         return max == null ? fmt(min) + "+ yrs" : fmt(min) + "–" + fmt(max) + " yrs";
     }
 
-    static String ago(Instant then, Instant now) {
+    public static String ago(Instant then, Instant now) {
         long minutes = Math.max(0, Duration.between(then, now).toMinutes());
         if (minutes < 1) {
             return "just now";

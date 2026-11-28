@@ -17,14 +17,18 @@ import io.github.yuvrajtiwary.earlybird.persistence.MatchRepository.TaggedPostin
 import io.github.yuvrajtiwary.earlybird.persistence.ProcessedEventRepository;
 import io.github.yuvrajtiwary.earlybird.persistence.Profile;
 import io.github.yuvrajtiwary.earlybird.persistence.ProfileRepository;
+import io.github.yuvrajtiwary.earlybird.poller.BoardDiffer;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import org.slf4j.Logger;
@@ -44,7 +48,7 @@ public class Matcher implements InitializingBean, RecentMatches {
 
     private static final Logger log = LoggerFactory.getLogger(Matcher.class);
     static final String CONSUMER = "eb-matcher";
-    static final Duration RECENT_WINDOW = Duration.ofHours(48);
+    static final Duration RECENT_WINDOW = Duration.ofDays(30);
     static final int RECENT_MAX = 3;
 
     private final MatchRepository matches;
@@ -105,6 +109,12 @@ public class Matcher implements InitializingBean, RecentMatches {
             return List.of();
         }
         TaggedPosting tp = found.get();
+        var p = tp.posting();
+        if (!BoardDiffer.shouldPublish(p.baseline(), p.repost(), p.sourcePublishedAt(), p.firstSeenAt())) {
+            // Tagged by catch-up (issue #14): already old when first seen, so it's for recent matches and /jobs,
+            // never an instant or digest alert.
+            return List.of();
+        }
         record Scored(Candidate candidate, Match match, Route route) {}
         List<Scored> scored = new ArrayList<>();
         for (Candidate c : matches.candidates(tp.tags().roleCategory(), postingId)) {
@@ -135,7 +145,42 @@ public class Matcher implements InitializingBean, RecentMatches {
         return instant;
     }
 
-    /** Recent matches: the best few postings from the last 48 h this user hasn't been sent, as instant alerts. */
+    /** A scored posting, for recent matches and /jobs. */
+    record Pick(TaggedPosting posting, Match match) {
+
+        Instant postedAt() {
+            var p = posting.posting();
+            return p.sourcePublishedAt() != null ? p.sourcePublishedAt() : p.baseline() ? null : p.firstSeenAt();
+        }
+
+        /** One role posted for several cities is one job to the reader. */
+        String sameJob() {
+            return (posting.posting().company() + "\n" + posting.posting().title()).toLowerCase(Locale.ROOT).strip();
+        }
+    }
+
+    /**
+     * Best first: score, then the newer posting, then (for a stable order) the id. At most one pick per company
+     * and title, keeping the best-scoring one.
+     */
+    static List<Pick> rank(List<TaggedPosting> postings, Profile profile, int limit) {
+        Comparator<Pick> best = Comparator.comparingInt((Pick p) -> p.match().score()).reversed()
+                .thenComparing(Pick::postedAt, Comparator.nullsLast(Comparator.reverseOrder()))
+                .thenComparing(p -> p.posting().posting().id());
+        Set<String> seen = new HashSet<>();
+        return postings.stream()
+                .flatMap(tp -> MatchRules.evaluate(tp.tags(), profile).stream().map(m -> new Pick(tp, m)))
+                .filter(p -> p.match().score() >= MatchRules.DIGEST_FLOOR)
+                .sorted(best)
+                .filter(p -> seen.add(p.sameJob()))
+                .limit(limit)
+                .toList();
+    }
+
+    /**
+     * Recent matches: the best few open postings from the last 30 days this user hasn't been sent, as instant
+     * alerts (widened from 48 h in issue #14, once catch-up made older India jobs matchable).
+     */
     @Override
     public int sendTo(long userId) {
         Optional<Profile> profile = profiles.findByUserId(userId);
@@ -143,13 +188,8 @@ public class Matcher implements InitializingBean, RecentMatches {
             return 0;
         }
         Instant now = clock.instant();
-        record Pick(TaggedPosting posting, Match match) {}
-        List<Pick> best = matches.recentFor(userId, profile.get().roles(), now.minus(RECENT_WINDOW)).stream()
-                .flatMap(tp -> MatchRules.evaluate(tp.tags(), profile.get()).stream().map(m -> new Pick(tp, m)))
-                .filter(p -> p.match().score() >= MatchRules.DIGEST_FLOOR)
-                .sorted(Comparator.comparingInt((Pick p) -> p.match().score()).reversed())
-                .limit(RECENT_MAX)
-                .toList();
+        List<Pick> best = rank(matches.recentFor(userId, profile.get().roles(), now.minus(RECENT_WINDOW)),
+                profile.get(), RECENT_MAX);
         int sent = 0;
         for (Pick c : best) {
             Alert alert = newAlert(userId, c.posting().posting().id(), c.match(), Alert.Mode.INSTANT, now);
@@ -159,6 +199,25 @@ public class Matcher implements InitializingBean, RecentMatches {
             }
         }
         return sent;
+    }
+
+    /** /jobs: the same ranking over every open match, sent or not. Creates nothing. */
+    @Override
+    public List<OpenMatch> best(long userId, int limit) {
+        Optional<Profile> profile = profiles.findByUserId(userId);
+        if (profile.isEmpty() || profile.get().roles().isEmpty()) {
+            return List.of();
+        }
+        return rank(matches.openFor(profile.get().roles(), clock.instant().minus(RECENT_WINDOW)), profile.get(), limit)
+                .stream()
+                .map(pick -> {
+                    var p = pick.posting().posting();
+                    var t = pick.posting().tags();
+                    return new OpenMatch(p.title(), p.company(), p.url(), t.cities(), p.locationRaw(),
+                            t.workMode() == null ? null : t.workMode().name().toLowerCase(Locale.ROOT),
+                            pick.match().score(), pick.postedAt());
+                })
+                .toList();
     }
 
     private static Alert newAlert(long userId, UUID postingId, Match m, Alert.Mode mode, Instant now) {
