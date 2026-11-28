@@ -8,7 +8,7 @@ EarlyBird sends you a Telegram alert within minutes of a matching job going live
 
 ## How it works
 
-1. **Poll:** every 3 minutes, EarlyBird checks 130 companies' Greenhouse, Lever and Ashby job boards for new postings.
+1. **Poll:** every 3 minutes, EarlyBird checks 262 companies' Greenhouse, Lever and Ashby job boards for new postings.
 2. **Tag:** Gemini reads each new posting and extracts role, seniority, years of experience, location, work mode and skills.
 3. **Match:** each posting is scored against every user's roles, locations, experience and skills.
 4. **Alert:** good matches go out on Telegram at once, with **Apply** and feedback buttons; the rest arrive in a daily digest at 20:00 IST.
@@ -79,7 +79,7 @@ If a setting is missing or wrong, startup stops with a list of every problem, ea
 | Lever | `api.lever.co/v0/postings/{site}?mode=json` | none (`createdAt` is when the draft was created, sometimes months earlier) | Descriptions included; requirement lists are put first so they survive the 3,000-character cut |
 | Ashby | `api.ashbyhq.com/posting-api/job-board/{name}` | `publishedAt` | Descriptions included; unlisted jobs skipped |
 
-- **Seed list:** [`seed-boards.csv`](src/main/resources/boards/seed-boards.csv) has 130 companies that currently list jobs in India or remote jobs open to India. It was found by trying ~740 candidate companies on all three platforms, then checking each board's identity and job locations. Each row is `source,token,domain,company`; the domain is the company's website, used for its logo. It is loaded at startup (insert-if-absent; a changed domain is updated on existing boards).
+- **Seed list:** [`seed-boards.csv`](src/main/resources/boards/seed-boards.csv) has 262 companies that currently list jobs in India or remote jobs open to India. The first 130 were found by trying ~740 candidate companies on all three platforms, then checking each board's identity and job locations. The other 132 were added in issue #12, after production showed most new postings from the first 130 were outside India. They came from job-board searches by Indian city and role, and each has at least 3 open India jobs. Each row is `source,token,domain,company`; the domain is the company's website, used for its logo. It is loaded at startup (insert-if-absent; a changed domain is updated on existing boards).
 - **Check the list** (no database or web server needed):
   ```bash
   java -jar target/earlybird.jar --validate-boards     # writes reports/board-validation.csv
