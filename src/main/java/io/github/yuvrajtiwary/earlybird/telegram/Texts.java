@@ -35,7 +35,7 @@ final class Texts {
     static String welcome(String firstName) {
         String name = firstName == null || firstName.isBlank() ? "" : ", " + escape(firstName);
         return "<b>Welcome to EarlyBird" + name + "</b>\n\n"
-                + "I watch the careers pages of 130 companies and message you within minutes when a job that fits "
+                + "I watch the careers pages of over 250 companies and message you within minutes when a job that fits "
                 + "you goes live, with your match score and the skills you're missing.\n\n"
                 + "<i>I keep only your Telegram name, your preferences and the skills from your resume, never the "
                 + "file. /delete erases everything, any time.</i>\n\n"

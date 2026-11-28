@@ -2,20 +2,54 @@
 # Loaded at startup (insert-if-absent). Check with: java -jar app.jar --validate-boards
 source,token,domain,company
 ashby,1password,1password.com,1Password
+ashby,aiprise,aiprise.com,AiPrise
 ashby,airwallex,airwallex.com,Airwallex
+ashby,altimate,altimate.ai,Altimate.ai
+ashby,anyscale,anyscale.com,Anyscale
+ashby,applied,appliedintuition.com,Applied Intuition
 ashby,atlan,atlan.com,Atlan
+ashby,atlys,atlys.com,Atlys
 ashby,benchling,benchling.com,Benchling
+ashby,bolna,bolna.ai,Bolna AI
+ashby,broccoli,broccoli.com,Broccoli AI
+ashby,build-ai,build.ai,Build AI
 ashby,bureau,bureau.id,Bureau
+ashby,buspatrol,buspatrol.com,BusPatrol
+ashby,cerebras,cerebras.ai,Cerebras
+ashby,certa,certa.ai,Certa
+ashby,certifyos,certifyos.com,CertifyOS
 ashby,clickhouse,clickhouse.com,ClickHouse
 ashby,cohere,cohere.com,Cohere
+ashby,collinear-ai,collinear.ai,Collinear AI
+ashby,Commure,commure.com,Commure
 ashby,composio,composio.dev,Composio
 ashby,cursor,cursor.com,Cursor
+ashby,cynlr,cynlr.com,CynLr
+ashby,ElevenLabs,elevenlabs.io,ElevenLabs
 ashby,ema,ema.co,Ema
+ashby,freehand,freehand.ai,Freehand
+ashby,gainsight,gainsight.com,Gainsight
 ashby,gen-digital,gendigital.com,Gen Digital
 ashby,gigaml,giga.ai,Giga ML
+ashby,gradera,gradera.ai,Gradera
+ashby,handshake,joinhandshake.com,Handshake
+ashby,harvey,harvey.ai,Harvey
+ashby,headout,headout.com,Headout
+ashby,interview-kickstart,interviewkickstart.com,Interview Kickstart
+ashby,junipersquare,junipersquare.com,Juniper Square
+ashby,kong,konghq.com,Kong
 ashby,kraken.com,kraken.com,Kraken
 ashby,linear,linear.app,Linear
+ashby,loopio,loopio.com,Loopio
+ashby,lumilens,lumilens.com,Lumilens
+ashby,lyric,lyric.tech,Lyric
+ashby,lyzr,lyzr.ai,Lyzr
+ashby,Meraki-Labs,merakilabs.com,Meraki Labs
+ashby,metaforms,metaforms.ai,Metaforms
+ashby,netgear,netgear.com,NETGEAR
+ashby,Netspend-Careers-Page,netspend.com,Netspend
 ashby,notion,notion.com,Notion
+ashby,outmarket,outmarket.ai,Outmarket AI
 ashby,oyster,oysterhr.com,Oyster HR
 ashby,perplexity,perplexity.ai,Perplexity
 ashby,plane,plane.so,Plane
@@ -24,48 +58,80 @@ ashby,sarvam,sarvam.ai,Sarvam AI
 ashby,signoz,signoz.io,SigNoz
 ashby,snowflake,snowflake.com,Snowflake
 ashby,snyk,snyk.io,Snyk
+ashby,socure,socure.com,Socure
+ashby,sophos,sophos.com,Sophos
+ashby,spector-ai,spector.ai,Spector.ai
+ashby,spotdraft,spotdraft.com,SpotDraft
 ashby,supabase,supabase.com,Supabase
 ashby,tekion,tekion.com,Tekion
 ashby,temporal,temporal.io,Temporal
 ashby,thought-machine,thoughtmachine.net,Thought Machine
+ashby,triomics,triomics.com,Triomics
 ashby,uipath,uipath.com,UiPath
 ashby,vanta,vanta.com,Vanta
 ashby,vultr,vultr.com,Vultr
 ashby,webflow,webflow.com,Webflow
 ashby,zapier,zapier.com,Zapier
+greenhouse,6sense,6sense.com,6sense
 greenhouse,abnormalsecurity,abnormal.ai,Abnormal Security
 greenhouse,adyen,adyen.com,Adyen
 greenhouse,agoda,agoda.com,Agoda
 greenhouse,airbnb,airbnb.com,Airbnb
+greenhouse,anaplan,anaplan.com,Anaplan
 greenhouse,anthropic,anthropic.com,Anthropic
+greenhouse,apolloio,apollo.io,Apollo.io
+greenhouse,appian,appian.com,Appian
+greenhouse,arcanaanalytics,arcana.io,Arcana Analytics
+greenhouse,arcesiumllc,arcesium.com,Arcesium
 greenhouse,binance,binance.com,Binance
+greenhouse,bitgo,bitgo.com,BitGo
 greenhouse,bitwarden,bitwarden.com,Bitwarden
+greenhouse,blackduck,blackduck.com,Black Duck
+greenhouse,blenheimchalcotindia,blenheimchalcot.com,Blenheim Chalcot India
 greenhouse,block,block.xyz,Block
+greenhouse,bottomlinetechnologies,bottomline.com,Bottomline
 greenhouse,brave,brave.com,Brave
 greenhouse,canonical,canonical.com,Canonical
+greenhouse,capco,capco.com,Capco
 greenhouse,celonis,celonis.com,Celonis
 greenhouse,chainguard,chainguard.dev,Chainguard
 greenhouse,cloudsek,cloudsek.com,CloudSEK
+greenhouse,coherehealth,coherehealth.com,Cohere Health
 greenhouse,coinbase,coinbase.com,Coinbase
+greenhouse,commerceiq,commerceiq.ai,CommerceIQ
 greenhouse,commvault,commvault.com,Commvault
+greenhouse,conga,conga.com,Conga
 greenhouse,connectwise,connectwise.com,ConnectWise
+greenhouse,contentstack,contentstack.com,Contentstack
+greenhouse,couchbaseinc,couchbase.com,Couchbase
 greenhouse,coursera,coursera.org,Coursera
 greenhouse,cribl,cribl.io,Cribl
 greenhouse,databricks,databricks.com,Databricks
 greenhouse,datadog,datadoghq.com,Datadog
+greenhouse,deepintent,deepintent.com,DeepIntent
+greenhouse,deliveroo,deliveroo.co.uk,Deliveroo
 greenhouse,devrev,devrev.ai,DevRev
 greenhouse,doordashusa,doordash.com,DoorDash
+greenhouse,doordashindia,doordash.com,DoorDash India
 greenhouse,druva,druva.com,Druva
 greenhouse,duolingo,duolingo.com,Duolingo
+greenhouse,eclinicalsolutions,eclinicalsol.com,eClinical Solutions
 greenhouse,elastic,elastic.co,Elastic
+greenhouse,emergentlabsinc,emergent.sh,Emergent Labs
+greenhouse,enterpret,enterpret.com,Enterpret
+greenhouse,ethernovia,ethernovia.com,Ethernovia
+greenhouse,ethoslife,ethos.com,Ethos Life
+greenhouse,eudia,eudia.com,Eudia
 greenhouse,purestorage,purestorage.com,Everpure (Pure Storage)
 greenhouse,fastly,fastly.com,Fastly
+greenhouse,fictiv,fictiv.com,Fictiv
 greenhouse,figma,figma.com,Figma
 greenhouse,fivetran,fivetran.com,Fivetran
 greenhouse,flexport,flexport.com,Flexport
 greenhouse,gitlab,gitlab.com,GitLab
 greenhouse,glance,glance.com,Glance
 greenhouse,gleanwork,glean.com,Glean
+greenhouse,globalizationpartners,globalization-partners.com,Globalization Partners
 greenhouse,grafanalabs,grafana.com,Grafana Labs
 greenhouse,gravitonresearchcapital,gravitontrading.com,Graviton Research Capital
 greenhouse,groww,groww.in,Groww
@@ -75,59 +141,125 @@ greenhouse,highradius,highradius.com,HighRadius
 greenhouse,wehrtyou,hudsonrivertrading.com,Hudson River Trading
 greenhouse,imc,imc.com,IMC Trading
 greenhouse,inmobi,inmobi.com,InMobi
+greenhouse,instawork,instawork.com,Instawork
+greenhouse,insurityindia,insurity.com,Insurity India
 greenhouse,jumptrading,jumptrading.com,Jump Trading
+greenhouse,karya,karya.in,Karya
 greenhouse,kaseya,kaseya.com,Kaseya
 greenhouse,logicmonitor,logicmonitor.com,LogicMonitor
+greenhouse,lynxanalytics,lynxanalytics.com,Lynx Analytics
+greenhouse,meltplan,meltplan.com,Meltplan
+greenhouse,minio,min.io,MinIO
 greenhouse,mongodb,mongodb.com,MongoDB
 greenhouse,gomotive,gomotive.com,Motive
 greenhouse,mozilla,mozilla.org,Mozilla
+greenhouse,tripactions,navan.com,Navan
+greenhouse,neo4j,neo4j.com,Neo4j
 greenhouse,netlify,netlify.com,Netlify
 greenhouse,netskope,netskope.com,Netskope
+greenhouse,neuraflash,neuraflash.com,NeuraFlash
 greenhouse,newrelic,newrelic.com,New Relic
 greenhouse,observeai,observe.ai,Observe.AI
 greenhouse,okta,okta.com,Okta
 greenhouse,okx,okx.com,OKX
+greenhouse,onetrust,onetrust.com,OneTrust
+greenhouse,openfx,openfx.com,OpenFX
+greenhouse,opswat,opswat.com,OPSWAT
+greenhouse,orioninnovationnaukri,orioninc.com,Orion Innovation
 greenhouse,payoneer,payoneer.com,Payoneer
+greenhouse,pingidentity,pingidentity.com,Ping Identity
+greenhouse,platformscience,platformscience.com,Platform Science
+greenhouse,poppulo,poppulo.com,Poppulo
+greenhouse,prodigal,prodigaltech.com,Prodigal
+greenhouse,project44,project44.com,project44
+greenhouse,quince,quince.com,Quince
 greenhouse,razorpaysoftwareprivatelimited,razorpay.com,Razorpay
 greenhouse,reddit,reddit.com,Reddit
+greenhouse,redwoodsoftware,redwood.com,Redwood Software
+greenhouse,roblox,roblox.com,Roblox
 greenhouse,rubrik,rubrik.com,Rubrik
+greenhouse,sagentindia,sagent.com,Sagent India
+greenhouse,sahajsoftware,sahaj.ai,Sahaj Software
 greenhouse,samsara,samsara.com,Samsara
 greenhouse,scaleai,scale.com,Scale AI
+greenhouse,scopely,scopely.com,Scopely
 greenhouse,sigmoid,sigmoid.com,Sigmoid
+greenhouse,singlestore,singlestore.com,SingleStore
+greenhouse,smartsheet,smartsheet.com,Smartsheet
 greenhouse,solarwinds,solarwinds.com,SolarWinds
+greenhouse,sonicwall,sonicwall.com,SonicWall
+greenhouse,speechify,speechify.com,Speechify
 greenhouse,squarepointcapital,squarepoint-capital.com,Squarepoint Capital
 greenhouse,starburst,starburst.io,Starburst
 greenhouse,stripe,stripe.com,Stripe
 greenhouse,sumologic,sumologic.com,Sumo Logic
+greenhouse,techholding,techholding.co,Tech Holding
+greenhouse,tegnaindia,tegna.com,TEGNA India
 greenhouse,toast,toasttab.com,Toast
+greenhouse,togetherai,together.ai,Together AI
 greenhouse,towerresearchcapital,tower-research.com,Tower Research Capital
+greenhouse,truecaller,truecaller.com,Truecaller
 greenhouse,truefoundry,truefoundry.com,TrueFoundry
+greenhouse,truveta,truveta.com,Truveta
 greenhouse,turing,turing.com,Turing
 greenhouse,twilio,twilio.com,Twilio
+greenhouse,twinhealth,twinhealth.com,Twin Health
 greenhouse,veeamsoftware,veeam.com,Veeam
 greenhouse,wikimedia,wikimediafoundation.org,Wikimedia Foundation
+greenhouse,winhomeinspection,wini.com,WIN Home Inspection
 greenhouse,wizinc,wiz.io,Wiz
 greenhouse,worldquant,worldquant.com,WorldQuant
+greenhouse,wpp,wpp.com,WPP
+greenhouse,yext,yext.com,Yext
 greenhouse,yugabyte,yugabyte.com,Yugabyte
 greenhouse,zenoti,zenoti.com,Zenoti
+greenhouse,zetaglobal,zetaglobal.com,Zeta Global
+greenhouse,zinier,zinier.com,Zinier
+greenhouse,zinnov,zinnov.com,Zinnov
 greenhouse,zocdoc,zocdoc.com,Zocdoc
 greenhouse,zscaler,zscaler.com,Zscaler
 greenhouse,zuora,zuora.com,Zuora
 lever,100ms,100ms.live,100ms
 lever,acceldata,acceldata.io,Acceldata
+lever,acronaviation,acronaviation.com,Acron Aviation
+lever,aeratechnology,aeratechnology.com,Aera Technology
+lever,thinkahead,thinkahead.com,AHEAD
+lever,brevo,brevo.com,Brevo
+lever,brillio-2,brillio.com,Brillio
+lever,cin7,cin7.com,Cin7
+lever,coupa,coupa.com,Coupa
+lever,cprime,cprime.com,Cprime
 lever,cred,cred.club,CRED
 lever,dozee,dozee.health,Dozee
+lever,drivetrain,drivetrain.ai,Drivetrain
+lever,dnb,dnb.com,Dun & Bradstreet
+lever,egen,egen.ai,Egen
+lever,enveda,envedabio.com,Enveda
 lever,extremenetworks,extremenetworks.com,Extreme Networks
 lever,fampay,fampay.in,Fampay
 lever,hevodata,hevodata.com,Hevo Data
+lever,gohighlevel,gohighlevel.com,HighLevel
+lever,ion,iongroup.com,ION Group
+lever,levelai,thelevel.ai,Level AI
+lever,lingarogroup,lingarogroup.com,Lingaro
 lever,meesho,meesho.com,Meesho
 lever,mindtickle,mindtickle.com,MindTickle
 lever,netomi,netomi.com,Netomi
 lever,nium,nium.com,Nium
+lever,oneimpression,oneimpression.io,One Impression
 lever,outreach,outreach.io,Outreach
+lever,pattern,pattern.com,Pattern
 lever,paytm,paytm.com,Paytm
 lever,pocketfm,pocketfm.com,Pocket FM
+lever,safe,safe.security,Safe Security
+lever,saviynt,saviynt.com,Saviynt
+lever,shyftlabs,shyftlabs.io,ShyftLabs
 lever,spotify,spotify.com,Spotify
 lever,sysdig,sysdig.com,Sysdig
 lever,tala,tala.co,Tala
+lever,turvo,turvo.com,Turvo
+lever,weloglobal,welocalize.com,Welo Global
+lever,getwingapp,wingassistant.com,Wing Assistant
+lever,xsolla,xsolla.com,Xsolla
 lever,zeta,zeta.tech,Zeta
+lever,zimperium,zimperium.com,Zimperium
