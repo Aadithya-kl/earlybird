@@ -195,6 +195,7 @@ One `JobSource` implementation per source.
 | Greenhouse | `GET https://boards-api.greenhouse.io/v1/boards/{token}/jobs` | `GET …/jobs/{id}` only for new jobs (description is in `content`, HTML-escaped) | Don't request `content=true` on every check; it's heavy |
 | Lever | `GET https://api.lever.co/v0/postings/{site}?mode=json` | Included in the list | Responses can be large; parse, then drop the descriptions |
 | Ashby | `GET https://api.ashbyhq.com/posting-api/job-board/{name}` | Included in the list | Check which fields hold publish time and work mode |
+| Keka | `GET https://{company}.keka.com/careers/api/jobs/default/active` | Included in the list, with an experience band and `publishedOn` | No ETag, so every check is a full download and Keka boards are checked every 10 minutes instead of 3. Only `/careers` paths are allowed by robots.txt. A disabled portal answers 200 with HTML. Added on 2026-11-29 (issue #16), because many India-headquartered companies use Keka rather than the other three |
 
 - **Fixtures first:** before writing parsers, call each API for 2–3 real boards and save trimmed responses as test fixtures. For each source, document which field (if any) is a trustworthy publish time. Only those count toward "published → alert" latency.
 - **HTTP:** Spring `RestClient` on the JDK HttpClient. Connect timeout 5 s, read timeout 20 s, gzip, `User-Agent: EarlyBirdBot/1.0 (+{PUBLIC_BASE_URL})`. At most 4 concurrent requests per host, using virtual threads.
@@ -635,7 +636,7 @@ Also write `docs/runbook.md`, covering: Kafka powered off (power it on in Aiven,
 - Local development with no Docker (JDK 25, `.env`, `./mvnw spring-boot:run` with the `local` profile, a dev bot in polling mode).
 - Tests and how CI runs them.
 - Real, dated numbers: boards checked, postings per day, p95 delivery time, startup time, memory, k6 results. No user counts.
-- Links to the decisions (ADRs), a privacy summary, and limitations. The main limitation: the sources are Greenhouse, Lever and Ashby, which mostly cover startups and product companies, not LinkedIn or Naukri.
+- Links to the decisions (ADRs), a privacy summary, and limitations. The main limitation: the sources are Greenhouse, Lever, Ashby and Keka, which mostly cover startups, product companies and Indian tech firms, not LinkedIn or Naukri.
 - Roadmap and license (MIT).
 
 ---

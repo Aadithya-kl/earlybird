@@ -22,11 +22,12 @@ public class BoardRepository {
     /** Adds a board unless (source, token) already exists. Safe to run on every startup (seed loading). */
     public boolean insertIfAbsent(Source source, String token, String company) {
         return jdbc.sql("""
-                        insert into boards (source, token, company)
-                        values (:source, :token, :company)
+                        insert into boards (source, token, company, check_interval_s)
+                        values (:source, :token, :company, :interval)
                         on conflict (source, token) do nothing
                         """)
                 .param("source", Sql.db(source))
+                .param("interval", source.checkIntervalSeconds())
                 .param("token", token)
                 .param("company", company)
                 .update() == 1;

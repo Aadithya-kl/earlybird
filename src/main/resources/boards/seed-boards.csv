@@ -1,4 +1,4 @@
-# EarlyBird seed boards: companies that hire in India or remotely, on Greenhouse, Lever or Ashby.
+# EarlyBird seed boards: companies that hire in India or remotely, on Greenhouse, Lever, Ashby or Keka.
 # Loaded at startup (insert-if-absent). Check with: java -jar app.jar --validate-boards
 source,token,domain,company
 ashby,1password,1password.com,1Password
@@ -219,6 +219,86 @@ greenhouse,zinnov,zinnov.com,Zinnov
 greenhouse,zocdoc,zocdoc.com,Zocdoc
 greenhouse,zscaler,zscaler.com,Zscaler
 greenhouse,zuora,zuora.com,Zuora
+keka,10decoders,10decoders.com,10decoders
+keka,21kschool,21kschool.com,21K School
+keka,academian,academian.com,Academian
+keka,adit,adit.com,Adit
+keka,algoworks,algoworks.com,Algoworks
+keka,anblicks,anblicks.com,Anblicks
+keka,arisinfra,aris.in,Aris Infra
+keka,attero,attero.in,Attero
+keka,automios,automios.com,Automios
+keka,bacancy,bacancytechnology.com,Bacancy
+keka,comida,bik.ai,BIK
+keka,classic,ctebs.com,Classic Technologies (CTeBS)
+keka,clickpost,clickpost.ai,Clickpost
+keka,cloudanalogy,cloudanalogy.com,Cloud Analogy
+keka,cloudesign,cloudesign.com,Cloudesign
+keka,cloudsufi,cloudsufi.com,CloudSufi
+keka,coditude,coditude.com,Coditude
+keka,screenmagic,beconversive.com,Conversive
+keka,datastraw,datastraw.in,Datastraw
+keka,decentro,decentro.tech,Decentro
+keka,ecosmob,ecosmob.com,Ecosmob
+keka,ekacare,eka.care,Eka Care
+keka,etggs,etgdigital.com,ETG Digital
+keka,fynd,fynd.com,Fynd
+keka,gdtc,godigitaltc.com,Go Digital Technology Consulting
+keka,gokwik,gokwik.co,GoKwik
+keka,heaptrace,heaptrace.com,Heaptrace
+keka,identixweb,identixweb.com,Identixweb
+keka,iion,iion.io,iion
+keka,ihl,indiahealthlink.com,India Health Link
+keka,infra360,infra360.io,Infra360
+keka,infrassist,infrassist.com,Infrassist
+keka,intangles,intangles.ai,Intangles
+keka,jupiter,jupiter.money,Jupiter
+keka,kapturecrm,kapture.cx,Kapture CX
+keka,hr,keka.com,Keka
+keka,kilowott,kilowott.com,Kilowott
+keka,krishtechnolabs,krishtechnolabs.com,Krish TechnoLabs
+keka,lambdatest,lambdatest.com,LambdaTest
+keka,lifesight,lifesight.io,Lifesight
+keka,loop,loophealth.com,Loop
+keka,lumel,lumel.com,Lumel
+keka,avengers,makoitlab.com,Mako IT Lab
+keka,marutee,marutee.com,Marutee
+keka,metaplore,metaplore.com,Metaplore
+keka,minfy,minfytech.com,Minfy
+keka,mintifi,mintifi.com,Mintifi
+keka,mintoak,mintoak.com,Mintoak
+keka,montycloud,montycloud.com,MontyCloud
+keka,nurix,nurix.ai,Nurix
+keka,smartcoin,olyv.co.in,Olyv
+keka,opcito,opcito.com,Opcito
+keka,p99soft,p99soft.com,P99soft
+keka,pennanttech,pennanttech.com,Pennant Technologies
+keka,perceptyne,perceptyne.com,Perceptyne
+keka,pointo,pointo.in,Pointo
+keka,popclub,popclub.co,POP
+keka,pramana,pramana.ai,Pramana
+keka,qualminds,qualminds.com,QualMinds
+keka,queuebuster,queuebuster.co,QueueBuster
+keka,saarthee,saarthee.com,Saarthee
+keka,sarvatra,sarvatra.tech,Sarvatra
+keka,signzy,signzy.com,Signzy
+keka,sisainfosec,sisainfosec.com,SISA
+keka,surveysparrow,surveysparrow.com,SurveySparrow
+keka,syrencloud,syrencloud.com,Syren Cloud
+keka,systango,systango.com,Systango
+keka,tarento,tarento.com,Tarento
+keka,techahead,techaheadcorp.com,TechAhead
+keka,techblocks,tblocks.com,TechBlocks
+keka,techdome,techdome.io,Techdome
+keka,testsigma,testsigma.com,Testsigma
+keka,tvsnext,tvsnext.io,TVS Next
+keka,uffizio,uffizio.com,Uffizio
+keka,unboxrobotics,unboxrobotics.com,Unbox Robotics
+keka,versanetwork,versa-networks.com,Versa Networks
+keka,winfosolutions,winfosolutions.com,Winfo Solutions
+keka,wingify,wingify.com,Wingify
+keka,zluri,zluri.com,Zluri
+keka,zuddl,zuddl.com,Zuddl
 lever,100ms,100ms.live,100ms
 lever,acceldata,acceldata.io,Acceldata
 lever,acronaviation,acronaviation.com,Acron Aviation

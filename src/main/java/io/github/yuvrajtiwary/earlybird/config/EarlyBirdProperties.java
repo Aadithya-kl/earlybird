@@ -149,6 +149,8 @@ public record EarlyBirdProperties(
             @DefaultValue("https://boards-api.greenhouse.io") URI greenhouseBaseUrl,
             @DefaultValue("https://api.lever.co") URI leverBaseUrl,
             @DefaultValue("https://api.ashbyhq.com") URI ashbyBaseUrl,
+            /** A template: {tenant} is each company's keka.com subdomain (issue #16). */
+            @DefaultValue("https://{tenant}.keka.com") String kekaBaseUrl,
             @DefaultValue("classpath:boards/seed-boards.csv") String seedFile) {}
 
     @Override
@@ -305,6 +307,10 @@ public record EarlyBirdProperties(
                 if (!isHttpUrl(url)) {
                     p.add("earlybird.sources base URLs must be absolute http(s) URLs, got " + url);
                 }
+            }
+            String keka = sources.kekaBaseUrl();
+            if (keka == null || !keka.contains("{tenant}") || !keka.matches("https?://.+")) {
+                p.add("earlybird.sources.keka-base-url must be an http(s) URL template containing {tenant}, got " + keka);
             }
         }
         return p;

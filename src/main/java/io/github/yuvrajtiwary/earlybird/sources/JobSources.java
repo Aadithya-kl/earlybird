@@ -21,11 +21,14 @@ public final class JobSources {
         }
     }
 
-    public static JobSources create(SourceHttp http, ObjectMapper mapper, URI greenhouse, URI lever, URI ashby) {
+    /** @param keka a URL template with a {@code {tenant}} placeholder, see {@link KekaSource#DEFAULT_BASE_URL} */
+    public static JobSources create(SourceHttp http, ObjectMapper mapper, URI greenhouse, URI lever, URI ashby,
+            String keka) {
         return new JobSources(List.of(
                 new GreenhouseSource(http, mapper, greenhouse),
                 new LeverSource(http, mapper, lever),
-                new AshbySource(http, mapper, ashby)));
+                new AshbySource(http, mapper, ashby),
+                new KekaSource(http, mapper, keka)));
     }
 
     public JobSource get(Source source) {
