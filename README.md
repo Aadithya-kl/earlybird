@@ -67,7 +67,7 @@ If a setting is missing or wrong, startup stops with a list of every problem, ea
 ## The Telegram bot
 
 - **Onboarding:** `/start` walks through roles, locations, experience, internships and an optional resume PDF, then turns alerts on. Progress is stored in `bot_sessions`, so a restart mid-way loses nothing.
-- **Commands:** `/prefs`, `/skills` (`add Kafka, Docker` / `remove PHP`), `/upload`, `/pause`, `/unpause`, `/stats`, `/delete`, `/help`, `/cancel`. The admin chat also has `/admin` and `/admin_tick`.
+- **Commands:** `/jobs` (your top 5 open matches right now, with direct links), `/prefs`, `/skills` (`add Kafka, Docker` / `remove PHP`), `/upload`, `/pause`, `/unpause`, `/stats`, `/delete`, `/help`, `/cancel`. The admin chat also has `/admin` and `/admin_tick`.
 - **Resumes:** the PDF is read in memory (first 5 pages). Emails, phone numbers, links, addresses and the name line are removed, and only then is the text sent to Gemini, which extracts skills, years of full-time experience, graduation year and suggested roles. Only those facts and the file's SHA-256 are kept; the file and its text are not. The consent text is shown before every upload.
 - **Production** uses a webhook (`POST /telegram/webhook`) checked with a secret header; duplicate deliveries are ignored, and each user's updates are handled in order.
 
@@ -100,7 +100,8 @@ If a setting is missing or wrong, startup stops with a list of every problem, ea
   - **Limits:** a daily cap per user (default 10; past it, matches go to the digest), one message per second per chat, and 25 per second overall (Telegram's bulk limit is about 30).
   - **Failures:** Telegram 403 (the user blocked the bot) marks the user blocked; 429 and 5xx are retried.
 - **Digest:** at 20:00 IST each user gets one message with their top 10 queued matches of the day.
-- **Recent matches:** finishing onboarding or changing preferences sends the top 3 matches from the last 48 hours, so a new user doesn't start with silence.
+- **Recent matches:** finishing onboarding or changing preferences sends the top 3 open matches posted in the last 30 days, so a new user doesn't start with silence.
+- **Catch-up:** jobs already open when a board was first checked aren't analysed then. Each night, maintenance fetches descriptions for the open ones in India (posted in the last 30 days, or undated), at most 2,000 a night, so they can be tagged. They never trigger alerts; they feed recent matches and `/jobs`.
 - **Redis is optional.** It holds the shared send rate, daily cap counters and a weekly "who's hiring freshers" ranking. With `REDIS_URL` empty, or Redis unreachable (then retried after 30 s), rates are limited in memory and caps are counted in Postgres.
 
 ## Events and Kafka
