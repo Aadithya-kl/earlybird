@@ -33,7 +33,8 @@ class SourcesConfig {
     @Bean
     JobSources jobSources(SourceHttp http, ObjectMapper mapper, EarlyBirdProperties properties) {
         var urls = properties.sources();
-        return JobSources.create(http, mapper, urls.greenhouseBaseUrl(), urls.leverBaseUrl(), urls.ashbyBaseUrl());
+        return JobSources.create(http, mapper, urls.greenhouseBaseUrl(), urls.leverBaseUrl(), urls.ashbyBaseUrl(),
+                urls.kekaBaseUrl());
     }
 
     /** Nightly catch-up of older open India jobs (issue #14), run by maintenance. */
