@@ -38,7 +38,7 @@ Hard constraints:
 
 ### 1.1 User journeys
 
-1. **Onboarding (Telegram):** `/start` → short welcome and privacy note → pick roles (multi-select) → pick locations (multi-select) → experience → include internships? → upload resume PDF (or skip) → summary → "Alerts are on." Then immediately send up to 3 recent matches from the last 48 hours, so a new user (or an interviewer trying it) sees value at once.
+1. **Onboarding (Telegram):** `/start` → short welcome and privacy note → pick roles (multi-select) → pick locations (multi-select) → experience → include internships? → upload resume PDF (or skip) → summary → "Alerts are on." Then immediately send up to 3 recent matches among open jobs posted in the last 30 days, so a new user (or an interviewer trying it) sees value at once.
 2. **Resume upload:** the user sends a PDF → the bot replies "Reading your resume…" at once → within about 15 seconds it replies with the extracted skills and years of experience → the user can edit skills (`/skills add Kafka, Docker`, `/skills remove PHP`).
 3. **Alert:** posting detected → tagged → matched → Telegram message with title, company, location, work mode, experience range, "found N min ago", match score, matched skills, missing skills, and buttons: **Apply ↗**, **Prep for this job ↗** (opens AI Mock Interview), **👍 Relevant**, **👎 Not relevant**.
 4. **Daily digest at 20:00 IST:** matches that didn't go out instantly (below the instant threshold, or over the daily cap) arrive as one message with the top 10.
@@ -150,7 +150,7 @@ Rules:
 |---|---|---|
 | `POST /internal/tick` | `*/3 * * * *` | Check due boards, publish events, run the outbox relay |
 | `POST /internal/digest` | `CRON_TZ=Asia/Kolkata 0 20 * * *` | Send daily digests |
-| `POST /internal/maintenance` | `CRON_TZ=Asia/Kolkata 30 3 * * *` | Retention cleanup, re-validate boards, disable dead boards |
+| `POST /internal/maintenance` | `CRON_TZ=Asia/Kolkata 30 3 * * *` | Retention cleanup, re-validate boards, disable dead boards, catch-up of older open India jobs |
 
 - All three verify the QStash signature: the `Upstash-Signature` header is a JWT signed with HS256. Accept it if it validates against either the current or the next signing key. Check the issuer, that the subject equals this endpoint's URL, `exp`/`nbf`, and the body-hash claim. Follow QStash's docs for the exact claim names. Invalid or missing → 401.
 - Take a lock, respond `202 Accepted` immediately, and do the work on a background executor. If the lock is already held (overlapping call), return 202 with "skipped". Lock: Redis `SET NX PX`, falling back to a Postgres advisory lock.
@@ -255,7 +255,9 @@ One `JobSource` implementation per source.
 
 ### 3.9 Matching
 
-**Triggers:** each `eb.jobs.enriched.v1` event, and after onboarding or a profile change. The second one is a backfill: look at postings from the last 48 hours not yet alerted to that user, and instantly send the top 3 labelled "Recent matches."
+**Triggers:** each `eb.jobs.enriched.v1` event, and after onboarding or a profile change. The second one is a backfill: look at open postings from the last 30 days not yet alerted to that user, and instantly send the top 3, labelled as one of the user's best open matches and showing when each job was posted. One role posted for several cities counts once. *Changed on 2026-11-29 (issue #14): recent matches look at open jobs posted in the last 30 days (the board's publish time, else when first seen), not first seen in the last 48 hours. Nightly catch-up makes older open India jobs matchable.*
+
+**Catch-up (issue #14):** jobs already open on a board's first check are stored untagged unless published in the 48 hours before it. Each night, maintenance re-fetches the boards that hold open, untagged jobs located in India (or remote-India), published in the last 30 days or undated (Lever), newest first and at most 2,000 a night (about 134 Gemini calls). It stores their descriptions (`postings.catch_up_at`), and the tagging worker tags them after live jobs. The matcher never creates instant or digest alerts for them (`BoardDiffer.shouldPublish` is false): they are old news. They feed recent matches and `/jobs`.
 
 **Candidate query (SQL):** active users whose roles include the posting's role category, filtered by the location, experience and employment rules below, and not already alerted for this posting.
 
@@ -323,7 +325,7 @@ Rules:
   - On startup, call `setWebhook` (allowed updates: `message`, `callback_query`) and `setMyCommands`.
 - **Local (polling):** `TELEGRAM_MODE=polling` with a separate dev bot, because one bot can't use a webhook and polling at the same time.
 - Private chats only; ignore groups. Limit each user to 30 commands per minute.
-- **Commands:** `/start`, `/upload`, `/prefs`, `/skills`, `/pause`, `/unpause`, `/stats`, `/delete`, `/help`, `/cancel`.
+- **Commands:** `/start`, `/jobs`, `/upload`, `/prefs`, `/skills`, `/pause`, `/unpause`, `/stats`, `/delete`, `/help`, `/cancel`. `/jobs` (added in issue #14) lists the user's top 5 open matches from the last 30 days, best first, with direct links. It is a view only and creates no alerts.
 - **Onboarding** is a state machine stored in `bot_sessions` (state plus JSON data). Inline keyboards use ✓ toggles for multi-select and a **Done** button to continue.
 - **Choices:**
   - Roles: Backend, Frontend, Full-stack, Mobile, Data engineering, Data science/ML, DevOps/SRE/Cloud, QA/Test, Security, Embedded.

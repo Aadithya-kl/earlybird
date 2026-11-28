@@ -161,7 +161,7 @@ public class PostingRepository {
                         with claimable as (
                             select id from postings
                             where description_text is not null
-                              and first_seen_at >= :notBefore
+                              and coalesce(catch_up_at, first_seen_at) >= :notBefore
                               and (tag_claimed_at is null or tag_claimed_at < :leaseExpired)
                             order by first_seen_at desc
                             limit :limit
@@ -179,6 +179,45 @@ public class PostingRepository {
                 .list();
     }
 
+    /** An older open job that catch-up will fetch a description for (issue #14). */
+    public record CatchUpCandidate(UUID postingId, long boardId, String externalId) {}
+
+    /**
+     * Open jobs that were never tagged because they were already up on their board's first check, located in
+     * India ({@code locationPattern}, a case-insensitive Postgres regex), published since {@code publishedSince}
+     * or undated (Lever has no publish time). Newest first, at most {@code limit}.
+     */
+    public List<CatchUpCandidate> catchUpCandidates(String locationPattern, Instant publishedSince, int limit) {
+        return jdbc.sql("""
+                        select p.id, p.board_id, p.external_id from postings p
+                        where p.closed_at is null and not p.is_repost
+                          and p.description_text is null and p.catch_up_at is null
+                          and p.location_raw ~* :pattern
+                          and (p.source_published_at is null or p.source_published_at >= :since)
+                          and not exists (select 1 from posting_tags t where t.posting_id = p.id)
+                        order by coalesce(p.source_published_at, p.first_seen_at) desc
+                        limit :limit
+                        """)
+                .param("pattern", locationPattern)
+                .param("since", Sql.ts(publishedSince))
+                .param("limit", limit)
+                .query((rs, row) -> new CatchUpCandidate(rs.getObject("id", UUID.class), rs.getLong("board_id"),
+                        rs.getString("external_id")))
+                .list();
+    }
+
+    /** Stores a caught-up description, which puts the job in the tagging queue. False if it changed meanwhile. */
+    public boolean fillCatchUpDescription(UUID postingId, String description, Instant now) {
+        return jdbc.sql("""
+                        update postings set description_text = :d, catch_up_at = :now
+                        where id = :id and description_text is null and catch_up_at is null
+                        """)
+                .param("d", description)
+                .param("now", Sql.ts(now))
+                .param("id", postingId)
+                .update() == 1;
+    }
+
     /** Tagged: the description has served its purpose (we never republish job text) and the lease ends. */
     public void finishTagging(UUID id) {
         jdbc.sql("update postings set description_text = null, tag_claimed_at = null where id = :id")
@@ -187,7 +226,7 @@ public class PostingRepository {
     }
 
     public int countUntagged(Instant notBefore) {
-        return jdbc.sql("select count(*) from postings where description_text is not null and first_seen_at >= :since")
+        return jdbc.sql("select count(*) from postings where description_text is not null and coalesce(catch_up_at, first_seen_at) >= :since")
                 .param("since", Sql.ts(notBefore))
                 .query(Integer.class)
                 .single();

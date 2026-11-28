@@ -15,6 +15,7 @@ final class Commands {
     /** The "/" menu users see (setMyCommands). Admin commands are deliberately not listed. */
     static final List<BotCommand> MENU = List.of(
             new BotCommand("start", "Set up alerts"),
+            new BotCommand("jobs", "Your best open matches right now"),
             new BotCommand("prefs", "Roles, locations, experience, threshold"),
             new BotCommand("skills", "See or edit your skills"),
             new BotCommand("upload", "Read skills from your resume (PDF)"),

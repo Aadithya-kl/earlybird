@@ -49,21 +49,37 @@ public class MatchRepository {
                 .optional();
     }
 
-    /** Open, tagged, non-repost postings first seen since {@code since}, in these categories, not yet sent to the user. */
+    /**
+     * Open, tagged, non-repost postings in these categories, posted since {@code since} (the board's publish time,
+     * else when we first saw them), that haven't been sent to the user. Used for recent matches.
+     */
     public List<TaggedPosting> recentFor(long userId, Collection<RoleCategory> roles, Instant since) {
+        return open(roles, since, userId);
+    }
+
+    /** The same postings whether or not they were sent to anyone: the user's open matches for /jobs (issue #14). */
+    public List<TaggedPosting> openFor(Collection<RoleCategory> roles, Instant since) {
+        return open(roles, since, null);
+    }
+
+    private List<TaggedPosting> open(Collection<RoleCategory> roles, Instant since, Long unsentTo) {
         if (roles.isEmpty()) {
             return List.of();
         }
-        return jdbc.sql("""
+        String unsent = unsentTo == null ? ""
+                : " and not exists (select 1 from alerts a where a.user_id = :u and a.posting_id = p.id)";
+        var query = jdbc.sql("""
                         select * from postings p join posting_tags t on t.posting_id = p.id
-                        where p.first_seen_at >= :since and p.closed_at is null and not p.is_repost
+                        where coalesce(p.source_published_at, p.first_seen_at) >= :since
+                          and p.closed_at is null and not p.is_repost
                           and t.role_category = any(:roles)
-                          and not exists (select 1 from alerts a where a.user_id = :u and a.posting_id = p.id)
-                        """)
+                        """ + unsent)
                 .param("since", Sql.ts(since))
-                .param("roles", Sql.enumArray(roles))
-                .param("u", userId)
-                .query((rs, row) -> new TaggedPosting(PostingRepository.map(rs, row), PostingTagsRepository.map(rs, row)))
+                .param("roles", Sql.enumArray(roles));
+        if (unsentTo != null) {
+            query = query.param("u", unsentTo);
+        }
+        return query.query((rs, row) -> new TaggedPosting(PostingRepository.map(rs, row), PostingTagsRepository.map(rs, row)))
                 .list();
     }
 }

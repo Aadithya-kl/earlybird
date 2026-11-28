@@ -49,11 +49,17 @@ class ProfileFlows {
     }
 
     /**
-     * After onboarding or a change that affects matching: up to 3 matches from the last 48 h (the matcher role;
-     * absent in a bot-only process). They arrive as normal alerts, labelled "Recent match".
+     * After onboarding or a change that affects matching: up to 3 matches among open jobs from the last 30 days
+     * (the matcher role; absent in a bot-only process). They arrive as normal alerts, labelled as recent.
      */
     void sendRecentMatches(User user) {
         recentMatches.ifAvailable(r -> r.sendTo(user.id()));
+    }
+
+    /** /jobs: the user's best open matches right now (issue #14). Empty in a process without the matcher role. */
+    List<RecentMatches.OpenMatch> openMatches(User user, int limit) {
+        RecentMatches r = recentMatches.getIfAvailable();
+        return r == null ? List.of() : r.best(user.id(), limit);
     }
 
     // ----------------------------------------------------------------------------------------- /start

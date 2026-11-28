@@ -2,6 +2,8 @@ package io.github.yuvrajtiwary.earlybird.telegram;
 
 import static io.github.yuvrajtiwary.earlybird.common.Html.escape;
 
+import io.github.yuvrajtiwary.earlybird.alerts.AlertFormatter;
+import io.github.yuvrajtiwary.earlybird.matching.RecentMatches;
 import io.github.yuvrajtiwary.earlybird.persistence.AlertRepository.UserStats;
 import io.github.yuvrajtiwary.earlybird.persistence.Profile;
 import io.github.yuvrajtiwary.earlybird.persistence.RoleCategory;
@@ -9,6 +11,7 @@ import io.github.yuvrajtiwary.earlybird.profiles.LocationChoice;
 import io.github.yuvrajtiwary.earlybird.profiles.ProfileService;
 import io.github.yuvrajtiwary.earlybird.profiles.ResumeAnalyzer.ResumeException;
 import io.github.yuvrajtiwary.earlybird.profiles.ResumeFacts;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 
@@ -205,9 +208,33 @@ final class Texts {
         return text.toString();
     }
 
+    /** /jobs (issue #14): the user's best open matches, each title linking straight to the posting. */
+    static String jobs(List<RecentMatches.OpenMatch> matches, Instant now) {
+        if (matches.isEmpty()) {
+            return "<b>Your best open matches</b>\n"
+                    + "Nothing open matches your profile right now. Adding cities or roles in /prefs widens the search.\n\n"
+                    + "<i>New jobs still reach you as alerts the moment they go live.</i>";
+        }
+        StringBuilder text = new StringBuilder("<b>Your best open matches</b>\n")
+                .append(matches.size()).append(matches.size() == 1 ? " open job" : " open jobs")
+                .append(" from the last 30 days, best first.\n");
+        for (RecentMatches.OpenMatch m : matches) {
+            text.append("\n<b><a href=\"").append(escape(m.url())).append("\">").append(escape(m.title())).append("</a></b>\n")
+                    .append(escape(m.company())).append(" · ")
+                    .append(escape(AlertFormatter.place(m.cities(), m.locationRaw(), m.workMode()))).append('\n')
+                    .append(m.score()).append("% match");
+            if (m.postedAt() != null) {
+                text.append(" · posted ").append(AlertFormatter.ago(m.postedAt(), now));
+            }
+            text.append('\n');
+        }
+        return text.append("\n<i>New jobs still reach you as alerts the moment they go live.</i>").toString();
+    }
+
     static String help() {
         return """
                 <b>Commands</b>
+                /jobs – your best open matches right now
                 /prefs – roles, locations, experience, threshold
                 /skills – see or edit your skills
                 /upload – read skills from your resume

@@ -26,13 +26,17 @@ class AlertFormatterTest {
                 Alert.Status.QUEUED, NOW, null, null, null, null);
         return new Delivery(alert, 42, User.Status.ACTIVE, 10, title, "ExampleCo", "https://jobs.example.com/1",
                 "Bengaluru, India", NOW.minus(Duration.ofMinutes(2)), null, cities, mode, min, max,
-                List.of("Java", "Spring Boot", "PostgreSQL", "Kafka", "Docker"), "example.com");
+                List.of("Java", "Spring Boot", "PostgreSQL", "Kafka", "Docker"), "example.com", null);
     }
 
     private static Delivery bare(String domain) {
+        return bare(domain, null);
+    }
+
+    private static Delivery bare(String domain, Instant publishedAt) {
         Delivery d = delivery("T", List.of(), null, null, null, List.of(), List.of());
         return new Delivery(d.alert(), 42, User.Status.ACTIVE, 10, "T", "Co", "https://x", null, NOW, null, List.of(),
-                null, null, null, List.of(), domain);
+                null, null, null, List.of(), domain, publishedAt);
     }
 
     @Test
@@ -56,9 +60,17 @@ class AlertFormatterTest {
         String text = new AlertFormatter("").alert(d, true, NOW);
 
         assertThat(text).startsWith("<b>&lt;script&gt;R&amp;D&lt;/script&gt;</b>\nExampleCo · Bengaluru, India · Remote\n")
-                .contains("78% match · 3+ yrs · 2 min ago")
-                .doesNotContain("You have", "To learn")
-                .endsWith("\n\n<i>A recent match from the last 2 days</i>");
+                .contains("\n78% match · 3+ yrs\n") // no publish date: no age, rather than when we first saw it
+                .doesNotContain("You have", "To learn", "ago")
+                .endsWith("\n\n<i>One of your best open matches right now</i>");
+    }
+
+    /** Issue #14: a recent match can be a job caught up days after we first saw it, so its age is the posting's. */
+    @Test
+    void recentMatchesShowWhenTheJobWasPosted() {
+        String text = new AlertFormatter("").alert(bare(null, NOW.minus(Duration.ofDays(9))), true, NOW);
+
+        assertThat(text).contains("78% match · posted 9 days ago");
     }
 
     @Test

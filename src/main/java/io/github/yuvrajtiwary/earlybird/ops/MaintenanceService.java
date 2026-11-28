@@ -3,6 +3,7 @@ package io.github.yuvrajtiwary.earlybird.ops;
 import io.github.yuvrajtiwary.earlybird.persistence.Board;
 import io.github.yuvrajtiwary.earlybird.persistence.BoardRepository;
 import io.github.yuvrajtiwary.earlybird.persistence.MaintenanceRepository;
+import io.github.yuvrajtiwary.earlybird.poller.CatchUp;
 import io.github.yuvrajtiwary.earlybird.sources.BoardValidator;
 import io.github.yuvrajtiwary.earlybird.sources.JobSources;
 import io.github.yuvrajtiwary.earlybird.sources.SeedBoards.SeedBoard;
@@ -15,7 +16,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 
 /**
- * The nightly job (03:30 IST, spec 3.3 and 3.4): retention cleanup, then a second chance for disabled boards.
+ * The nightly job (03:30 IST, spec 3.3 and 3.4): retention cleanup, a second chance for disabled boards, then
+ * catch-up of older open India jobs (issue #14).
  * Boards get disabled by failing 20 checks in a row (see BoardRepository); one that answers with jobs again is
  * re-enabled. Boards that stay dead stay off.
  */
@@ -31,19 +33,22 @@ public class MaintenanceService {
     /** Same as the tagging worker's limit: older untagged postings are never tagged. */
     static final Duration UNTAGGED_DESCRIPTIONS = Duration.ofDays(7);
 
+    /** @param caughtUp older open India jobs given a description for tagging (issue #14) */
     public record Result(int closedPostings, int staleDescriptions, int alerts, int processedEvents,
-            int telegramUpdates, int ticks, int boardsReEnabled) {}
+            int telegramUpdates, int ticks, int boardsReEnabled, int caughtUp) {}
 
     private final MaintenanceRepository repository;
     private final BoardRepository boards;
     private final ObjectProvider<JobSources> sources;
+    private final ObjectProvider<CatchUp> catchUp;
     private final Clock clock;
 
     public MaintenanceService(MaintenanceRepository repository, BoardRepository boards,
-            ObjectProvider<JobSources> sources, Clock clock) {
+            ObjectProvider<JobSources> sources, ObjectProvider<CatchUp> catchUp, Clock clock) {
         this.repository = repository;
         this.boards = boards;
         this.sources = sources;
+        this.catchUp = catchUp;
         this.clock = clock;
     }
 
@@ -56,9 +61,15 @@ public class MaintenanceService {
                 repository.deleteProcessedEvents(now.minus(PROCESSED_EVENTS)),
                 repository.deleteTelegramUpdates(now.minus(TELEGRAM_UPDATES)),
                 repository.deleteTicks(now.minus(TICKS)),
-                reEnableBoardsThatAnswer(now));
+                reEnableBoardsThatAnswer(now),
+                catchUp()); // after retention, so tonight's descriptions aren't cleared as stale
         log.info("Maintenance: {}", result);
         return result;
+    }
+
+    private int catchUp() {
+        CatchUp c = catchUp.getIfAvailable();
+        return c == null ? 0 : c.run().described();
     }
 
     private int reEnableBoardsThatAnswer(Instant now) {
