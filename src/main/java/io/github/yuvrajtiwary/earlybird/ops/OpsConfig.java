@@ -51,8 +51,9 @@ class OpsConfig {
     @Bean
     @ConditionalOnRole(Role.SCHEDULER)
     MaintenanceService maintenanceService(MaintenanceRepository repository, BoardRepository boards,
-            ObjectProvider<JobSources> sources, Clock clock) {
-        return new MaintenanceService(repository, boards, sources, clock);
+            ObjectProvider<JobSources> sources, ObjectProvider<io.github.yuvrajtiwary.earlybird.poller.CatchUp> catchUp,
+            Clock clock) {
+        return new MaintenanceService(repository, boards, sources, catchUp, clock);
     }
 
     @Bean

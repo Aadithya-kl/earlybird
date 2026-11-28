@@ -36,6 +36,14 @@ class SourcesConfig {
         return JobSources.create(http, mapper, urls.greenhouseBaseUrl(), urls.leverBaseUrl(), urls.ashbyBaseUrl());
     }
 
+    /** Nightly catch-up of older open India jobs (issue #14), run by maintenance. */
+    @Bean
+    io.github.yuvrajtiwary.earlybird.poller.CatchUp catchUp(
+            io.github.yuvrajtiwary.earlybird.persistence.PostingRepository postings, BoardRepository boards,
+            JobSources sources, java.time.Clock clock) {
+        return new io.github.yuvrajtiwary.earlybird.poller.CatchUp(postings, boards, sources, clock);
+    }
+
     /** Adds any seed board not yet in the database. Existing boards are left alone (insert-if-absent). */
     @Bean
     ApplicationRunner seedBoardLoader(EarlyBirdProperties properties, ResourceLoader resources,
