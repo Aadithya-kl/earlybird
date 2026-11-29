@@ -8,6 +8,7 @@ import io.github.yuvrajtiwary.earlybird.config.Role;
 import io.github.yuvrajtiwary.earlybird.events.EventBus;
 import io.github.yuvrajtiwary.earlybird.persistence.AlertRepository;
 import io.github.yuvrajtiwary.earlybird.persistence.UserRepository;
+import io.github.yuvrajtiwary.earlybird.telegram.Cards;
 import io.github.yuvrajtiwary.earlybird.telegram.api.TelegramApi;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.io.IOException;
@@ -65,7 +66,8 @@ class AlertsConfig {
 
     @Bean
     DigestService digestService(AlertRepository alerts, UserRepository users, TelegramApi telegram,
-            RateLimiter localRateLimiter, AlertFormatter formatter, Clock clock) {
-        return new DigestService(alerts, users, telegram, localRateLimiter, formatter, clock);
+            RateLimiter localRateLimiter, AlertFormatter formatter, Clock clock, Cards cards) {
+        return new DigestService(alerts, users, telegram, localRateLimiter, formatter, clock,
+                cards.url(Cards.Card.DIGEST));
     }
 }

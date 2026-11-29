@@ -11,6 +11,7 @@ import io.github.yuvrajtiwary.earlybird.profiles.ProfileService;
 import io.github.yuvrajtiwary.earlybird.telegram.Commands.Command;
 import io.github.yuvrajtiwary.earlybird.telegram.Commands.SkillsRequest;
 import io.github.yuvrajtiwary.earlybird.telegram.Session.State;
+import io.github.yuvrajtiwary.earlybird.telegram.Cards.Card;
 import io.github.yuvrajtiwary.earlybird.telegram.api.CallbackQuery;
 import io.github.yuvrajtiwary.earlybird.telegram.api.Message;
 import io.github.yuvrajtiwary.earlybird.telegram.api.TelegramApi;
@@ -50,11 +51,13 @@ class Bot {
     private final RateLimiter rateLimiter;
     private final Clock clock;
     private final Long adminChatId;
+    private final Cards cards;
 
     Bot(TelegramApi api, UserRepository users, AlertRepository alerts, SessionStore sessions, ProfileService profiles,
             ProfileFlows flows, ResumeUpload resume, AdminCommands admin, RateLimiter rateLimiter, Clock clock,
-            Long adminChatId) {
+            Long adminChatId, Cards cards) {
         this.api = api;
+        this.cards = cards;
         this.users = users;
         this.alerts = alerts;
         this.sessions = sessions;
@@ -121,11 +124,12 @@ class Bot {
         }
         boolean onboarded = ProfileFlows.onboarded(user);
         switch (command.name()) {
-            case "help" -> api.sendMessage(chatId, Texts.help(), null);
+            case "help" -> api.sendMessage(chatId, Texts.help(), null, cards.url(Card.HELP));
             case "prefs" -> ifOnboarded(onboarded, chatId, () -> flows.showPrefs(user, chatId));
             case "skills" -> ifOnboarded(onboarded, chatId, () -> skills(user, chatId, command.args()));
             case "jobs" -> ifOnboarded(onboarded, chatId, () ->
-                    api.sendMessage(chatId, Texts.jobs(flows.openMatches(user, JOBS_SHOWN), clock.instant()), null));
+                    api.sendMessage(chatId, Texts.jobs(flows.openMatches(user, JOBS_SHOWN), clock.instant()), null,
+                            cards.url(Card.JOBS)));
             case "upload" -> ifOnboarded(onboarded, chatId, () -> resume.prompt(user, chatId));
             case "pause" -> ifOnboarded(onboarded, chatId, () -> {
                 users.updateStatus(user.id(), User.Status.PAUSED);
@@ -136,7 +140,8 @@ class Bot {
                 api.sendMessage(chatId, Texts.unpaused(), null);
             });
             case "stats" -> api.sendMessage(chatId,
-                    Texts.stats(alerts.statsForUser(user.id(), clock.instant().minus(Duration.ofDays(7)))), null);
+                    Texts.stats(alerts.statsForUser(user.id(), clock.instant().minus(Duration.ofDays(7)))), null,
+                    cards.url(Card.STATS));
             case "delete" -> api.sendMessage(chatId, Texts.confirmDelete(), Keyboards.confirmDelete());
             case "cancel" -> cancel(user, chatId);
             case "admin" -> adminOnly(from, chatId, () -> admin.status(chatId));
@@ -152,7 +157,7 @@ class Bot {
             case REMOVE -> profiles.removeSkills(user.id(), request.skills());
             case LIST -> profiles.find(user.id()).orElseThrow();
         };
-        api.sendMessage(chatId, Texts.skills(profile.skills()), null);
+        api.sendMessage(chatId, Texts.skills(profile.skills()), null, cards.url(Card.SKILLS));
     }
 
     private void cancel(User user, long chatId) {

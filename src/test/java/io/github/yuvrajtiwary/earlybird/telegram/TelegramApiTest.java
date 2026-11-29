@@ -56,6 +56,24 @@ class TelegramApiTest {
                 .withRequestBody(matchingJsonPath("$.reply_markup.inline_keyboard[0][0].callback_data", equalTo("r:done"))));
     }
 
+    /** Issue #20: editing a screen keeps its header card; editing an answered step drops the preview. */
+    @Test
+    void editsKeepAHeaderCardOrDropThePreview() {
+        wm.stubFor(post(urlEqualTo(path("editMessageText"))).willReturn(okJson("{\"ok\": true, \"result\": true}")));
+
+        api.editMessageText(42, 7, "<b>Your preferences</b>", null, "https://eb.example/cards/prefs.png?v=1");
+        api.editMessageText(42, 8, "<b>Roles</b> · step 1 of 5", null);
+
+        wm.verify(postRequestedFor(urlEqualTo(path("editMessageText")))
+                .withRequestBody(matchingJsonPath("$.message_id", equalTo("7")))
+                .withRequestBody(matchingJsonPath("$.link_preview_options.url", equalTo("https://eb.example/cards/prefs.png?v=1")))
+                .withRequestBody(matchingJsonPath("$.link_preview_options.prefer_large_media", equalTo("true")))
+                .withRequestBody(matchingJsonPath("$.link_preview_options.show_above_text", equalTo("true"))));
+        wm.verify(postRequestedFor(urlEqualTo(path("editMessageText")))
+                .withRequestBody(matchingJsonPath("$.message_id", equalTo("8")))
+                .withRequestBody(matchingJsonPath("$.link_preview_options.is_disabled", equalTo("true"))));
+    }
+
     @Test
     void parsesUpdates() {
         wm.stubFor(post(urlEqualTo(path("getUpdates"))).willReturn(okJson("""

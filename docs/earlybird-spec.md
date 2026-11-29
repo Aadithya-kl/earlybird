@@ -310,6 +310,7 @@ Rules:
   - Each card shows the company's wordmark, or its icon with the name underneath, or the name alone. `scripts/logos/` regenerates them.
   - A company without a card gets an alert with no preview. Every other message keeps link previews off.
 - *Changed on 2026-11-27 and 2026-11-29 (issue #10): after user feedback, the alert, the digest and all bot messages were redesigned to be easier to scan, and alerts gained the company's logo card. The earlier layout was five dense lines with emoji and comma lists.*
+- *Added on 2026-11-29 (issue #20): the bot's main screens (welcome, each setup step, all set, skills, preferences, /jobs, /stats, /help and the digest) open with a header card in the logo cards' style, shown as a large link preview above the text. An answered setup step loses its card when it shrinks to its summary line.*
 - **Buttons:** one row with **Apply ↗** (the posting URL), **👍** and **👎**. If `PREP_LINK_TEMPLATE` is set, **Apply ↗** and **Prep ↗** (the template filled in, URL-encoded) take the first row, and 👍 / 👎 the second.
   - Callback data must fit in 64 bytes, for example `fb:r:{alertId in base62}`.
 - **Feedback:** stored on the alert and shown on `/stats` as "alert relevance."

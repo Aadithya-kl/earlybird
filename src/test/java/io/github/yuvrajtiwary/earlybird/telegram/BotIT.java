@@ -94,6 +94,19 @@ class BotIT {
         assertThat(p.resumeSha256()).hasSize(64);
         assertThat(user.consentAt()).isNotNull();
         assertThat(messagesTo(telegramUserId)).anyMatch(m -> m.contains("Alerts are on"));
+
+        // Issue #20: each screen opens with its header card; an answered step shrinks to one line without it.
+        String cards = "https://earlybird.test/cards/";
+        assertThat(messagesTo(telegramUserId))
+                .anySatisfy(m -> assertThat(m).contains("Welcome to EarlyBird", cards + "welcome.png?v="))
+                .anySatisfy(m -> assertThat(m).contains("step 1 of 5", cards + "step-1-roles.png?v=", "\"show_above_text\":true"))
+                .anySatisfy(m -> assertThat(m).contains("step 5 of 5", cards + "step-5-resume.png?v="))
+                .anySatisfy(m -> assertThat(m).contains("Alerts are on", cards + "all-set.png?v="));
+        assertThat(editsIn(telegramUserId))
+                .anySatisfy(e -> assertThat(e).contains("step 1 of 5", "\"is_disabled\":true").doesNotContain(cards));
+        // The all-set card follows the resume result at once, so during setup the result has no card of its own.
+        assertThat(messagesTo(telegramUserId)).filteredOn(m -> m.contains("Resume read"))
+                .singleElement().satisfies(m -> assertThat(m).contains("\"is_disabled\":true"));
     }
 
     @Test
@@ -188,6 +201,17 @@ class BotIT {
         assertThat(sessions.find(userId)).isEmpty();
         // The confirmation replaces the "are you sure?" message (an edit, not a new message).
         await().untilAsserted(() -> assertThat(editsIn(telegramUserId)).anyMatch(m -> m.contains("has been deleted")));
+    }
+
+    /** Issue #20: a skipped resume step shrinks like any answered step, so its card isn't stacked on all-set's. */
+    @Test
+    void skippingTheResumeShrinksTheLastStep() {
+        onboardWithoutResume();
+
+        await().untilAsserted(() -> assertThat(messagesTo(telegramUserId))
+                .anySatisfy(m -> assertThat(m).contains("Alerts are on", "all-set.png")));
+        assertThat(editsIn(telegramUserId))
+                .anySatisfy(e -> assertThat(e).contains("step 5 of 5", "Skipped", "\"is_disabled\":true"));
     }
 
     @Test

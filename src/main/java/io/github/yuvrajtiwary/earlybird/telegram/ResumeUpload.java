@@ -7,6 +7,7 @@ import io.github.yuvrajtiwary.earlybird.profiles.ResumeAnalyzer;
 import io.github.yuvrajtiwary.earlybird.profiles.ResumeAnalyzer.ResumeException;
 import io.github.yuvrajtiwary.earlybird.profiles.ResumeFacts;
 import io.github.yuvrajtiwary.earlybird.telegram.Session.State;
+import io.github.yuvrajtiwary.earlybird.telegram.Cards.Card;
 import io.github.yuvrajtiwary.earlybird.telegram.api.Document;
 import io.github.yuvrajtiwary.earlybird.telegram.api.Message;
 import io.github.yuvrajtiwary.earlybird.telegram.api.TelegramApi;
@@ -34,10 +35,12 @@ class ResumeUpload {
     private final ProfileService profiles;
     private final ResumeAnalyzer analyzer;
     private final ProfileFlows flows;
+    private final Cards cards;
 
     ResumeUpload(TelegramApi api, SessionStore sessions, ProfileService profiles, ResumeAnalyzer analyzer,
-            ProfileFlows flows) {
+            ProfileFlows flows, Cards cards) {
         this.api = api;
+        this.cards = cards;
         this.sessions = sessions;
         this.profiles = profiles;
         this.analyzer = analyzer;
@@ -47,7 +50,7 @@ class ResumeUpload {
     /** /upload: show the consent text and wait for a PDF. */
     void prompt(User user, long chatId) {
         sessions.save(user.id(), Session.idle().with(State.AWAITING_RESUME));
-        api.sendMessage(chatId, Texts.uploadPrompt(), Keyboards.cancelUpload());
+        api.sendMessage(chatId, Texts.uploadPrompt(), Keyboards.cancelUpload(), cards.url(Card.SKILLS));
     }
 
     void onDocument(User user, Message message) {
@@ -81,8 +84,11 @@ class ResumeUpload {
         String sha256 = sha256(bytes);
         Profile profile = profiles.find(user.id()).orElseThrow();
 
+        // During setup the all-set card follows straight away, so the resume result goes without its own card.
+        String card = session.state() == State.ONBOARDING_RESUME ? null : cards.url(Card.SKILLS);
         if (sha256.equals(profile.resumeSha256())) {
-            api.sendMessage(chatId, Texts.sameResume(profile), null); // same file: no second Gemini call
+            // same file: no second Gemini call
+            api.sendMessage(chatId, Texts.sameResume(profile), null, card);
         } else {
             ResumeFacts facts;
             try {
@@ -94,7 +100,7 @@ class ResumeUpload {
             }
             profiles.applyResume(user.id(), facts, sha256);
             log.info("Resume read for user {}: {} skills", user.id(), facts.skills().size());
-            api.sendMessage(chatId, Texts.resumeRead(facts, profile.yearsExperience()), null);
+            api.sendMessage(chatId, Texts.resumeRead(facts, profile.yearsExperience()), null, card);
         }
 
         if (session.state() == State.ONBOARDING_RESUME) {
