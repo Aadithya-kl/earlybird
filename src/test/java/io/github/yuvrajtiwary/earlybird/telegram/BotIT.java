@@ -57,9 +57,11 @@ class BotIT {
     void stubTelegramAndGemini() {
         fake.stubFor(post(urlPathMatching("/bot[^/]+/sendMessage")).willReturn(okJson(
                 "{\"ok\": true, \"result\": {\"message_id\": 500, \"date\": 1, \"chat\": {\"id\": 1, \"type\": \"private\"}}}")));
-        fake.stubFor(post(urlPathMatching(
-                "/bot[^/]+/(editMessageText|editMessageReplyMarkup|answerCallbackQuery|setWebhook|setMyCommands)"))
+        fake.stubFor(post(urlPathMatching("/bot[^/]+/(editMessageText|editMessageReplyMarkup|answerCallbackQuery"
+                + "|setWebhook|setMyCommands|setMyDescription|setMyShortDescription)"))
                 .willReturn(okJson("{\"ok\": true, \"result\": true}")));
+        fake.stubFor(post(urlPathMatching("/bot[^/]+/(getMyDescription|getMyShortDescription)"))
+                .willReturn(okJson("{\"ok\": true, \"result\": {\"description\": \"\", \"short_description\": \"\"}}")));
         fake.stubFor(post(urlPathMatching(GEMINI)).willReturn(okJson(Fixtures.read("gemini/resume-response.json"))));
     }
 

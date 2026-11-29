@@ -38,11 +38,11 @@ class PollingReceiver implements SmartLifecycle {
     private void loop() {
         try {
             api.deleteWebhook(); // polling is refused while a webhook is set
-            api.setMyCommands(Commands.MENU);
             log.info("Telegram: polling for updates");
         } catch (TelegramException e) {
             log.warn("Telegram setup failed: {}", e.getMessage());
         }
+        BotProfile.publish(api);
         long offset = 0;
         while (running) {
             try {

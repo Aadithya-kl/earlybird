@@ -101,7 +101,7 @@ class TelegramConfig {
             return new PollingReceiver(api, dispatcher);
         }
 
-        /** Webhook mode: point Telegram at us and publish the command menu once the app is up. */
+        /** Webhook mode: point Telegram at us, then publish the menu and descriptions once the app is up. */
         @Bean
         @ConditionalOnProperty(name = "earlybird.telegram.mode", havingValue = "webhook")
         ApplicationListener<ApplicationReadyEvent> webhookRegistrar(TelegramApi api, EarlyBirdProperties properties) {
@@ -109,12 +109,12 @@ class TelegramConfig {
                 String url = properties.publicBaseUrl().toString().replaceAll("/+$", "") + WebhookController.PATH;
                 try {
                     api.setWebhook(url, properties.telegram().webhookSecret());
-                    api.setMyCommands(Commands.MENU);
                     log.info("Telegram: webhook set to {}", url);
                 } catch (TelegramException e) {
                     // Not fatal: the app still serves pages, and a redeploy or restart tries again.
                     log.error("Telegram: could not set webhook: {}", e.getMessage());
                 }
+                BotProfile.publish(api);
             };
         }
     }
