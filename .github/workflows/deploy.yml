@@ -1,6 +1,12 @@
-# Deploy to Render after CI passes on main (spec section 10): build the image for amd64 (Render) and arm64
-# (Oracle, later), push it to GitHub's container registry as :<commit> and :latest, then call Render's deploy
-# hook with the exact tag, so Render runs the image this commit produced.
+# Deploy to Render after CI passes on main (spec section 10), then release the version if it's new (issue #22).
+#
+# deploy:  build the image for amd64 (Render) and arm64 (Oracle, later) with the commit baked in, push it to GitHub's
+#          container registry as :<commit> and :latest, call Render's deploy hook with that exact tag, and wait until
+#          production's /actuator/info reports this commit. The job runs as the "production" environment, so every
+#          deploy, failed or not, is listed under the repository's Deployments.
+# release: if pom.xml's version has no vX.Y.Z tag yet, tag this commit, publish a GitHub Release with that version's
+#          CHANGELOG.md section, and tag the image :X.Y.Z. Only after a verified deploy, so a release always means
+#          "this is what runs in production".
 name: Deploy
 
 on:
@@ -17,19 +23,27 @@ concurrency:
   group: deploy
   cancel-in-progress: false
 
+env:
+  IMAGE: ghcr.io/${{ github.repository_owner }}/earlybird
+  SHA: ${{ github.event.workflow_run.head_sha }}
+  PRODUCTION_URL: https://earlybird-22ht.onrender.com
+
 jobs:
   deploy:
     name: Push image and deploy to Render
-    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+    # Only the upstream repository deploys; forks have no deploy hook.
+    if: >-
+      github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+      && github.repository == 'yuvrajtiwary-bitmesraece/earlybird'
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    env:
-      IMAGE: ghcr.io/${{ github.repository_owner }}/earlybird
-      SHA: ${{ github.event.workflow_run.head_sha }}
+    environment:
+      name: production
+      url: https://earlybird-22ht.onrender.com
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ github.event.workflow_run.head_sha }}
+          ref: ${{ env.SHA }}
 
       - uses: docker/setup-qemu-action@v4
       - uses: docker/setup-buildx-action@v4
@@ -46,12 +60,15 @@ jobs:
           context: .
           platforms: linux/amd64,linux/arm64
           push: true
+          build-args: |
+            GIT_COMMIT=${{ env.SHA }}
           tags: |
             ${{ env.IMAGE }}:${{ env.SHA }}
             ${{ env.IMAGE }}:latest
           labels: |
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
             org.opencontainers.image.revision=${{ env.SHA }}
+            org.opencontainers.image.licenses=MIT
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
@@ -60,10 +77,93 @@ jobs:
           HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
         run: |
           if [ -z "$HOOK" ]; then
-            echo "::warning::RENDER_DEPLOY_HOOK_URL isn't set; the image was pushed but not deployed."
-            exit 0
+            echo "::error::RENDER_DEPLOY_HOOK_URL isn't set; the image was pushed but not deployed."
+            exit 1
           fi
           image=$(python3 -c "import urllib.parse,os; print(urllib.parse.quote(os.environ['IMAGE'] + ':' + os.environ['SHA'], safe=''))")
           status=$(curl -s -o /dev/null -w '%{http_code}' -X POST "${HOOK}&imgURL=${image}")
           echo "Render answered HTTP $status"
           test "$status" = 200 -o "$status" = 202
+
+      - name: Wait until production runs this commit
+        # Render pulls the image, starts it and switches traffic once its health check passes. Until then the
+        # old version keeps answering, so this polls /actuator/info for up to 15 minutes.
+        run: |
+          for attempt in $(seq 1 60); do
+            running=$(curl -s -m 20 "$PRODUCTION_URL/actuator/info" \
+              | python3 -c "import json,sys; print(json.load(sys.stdin).get('app', {}).get('commit', ''))" 2>/dev/null || true)
+            if [ "$running" = "$SHA" ]; then
+              echo "Production runs $SHA"
+              exit 0
+            fi
+            echo "Attempt $attempt: production reports '${running:-nothing}'"
+            sleep 15
+          done
+          echo "::error::Production didn't report $SHA within 15 minutes; check the deploy in Render's dashboard."
+          exit 1
+
+  release:
+    name: Release the version if it's new
+    needs: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.SHA }}
+          fetch-depth: 0 # tags, for the previous release
+
+      - name: Read the version
+        id: version
+        run: |
+          version=$(sed -n 's:.*<revision>\(.*\)</revision>.*:\1:p' pom.xml | head -1)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [ -n "$(git tag --list "v$version")" ]; then
+            echo "v$version is already released"
+            echo "new=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "new=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Release notes from CHANGELOG.md
+        if: steps.version.outputs.new == 'true'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          # The section's lines, up to the next version or the link definitions at the end of the file
+          awk -v head="## [$VERSION]" 'index($0, head) == 1 {found = 1; next}
+            found && (/^## \[/ || /^\[[^]]+\]: /) {exit} found {print}' CHANGELOG.md > notes.md
+          test -s notes.md || { echo "::error::CHANGELOG.md has no section for $VERSION"; exit 1; }
+          previous=$(git describe --tags --abbrev=0 --match 'v*' "$SHA" 2>/dev/null || true)
+          {
+            echo
+            echo "**Image:** \`$IMAGE:$VERSION\`"
+            if [ -n "$previous" ]; then
+              echo "**Full diff:** https://github.com/${{ github.repository }}/compare/$previous...v$VERSION"
+            fi
+          } >> notes.md
+          cat notes.md
+
+      - uses: docker/setup-buildx-action@v4
+        if: steps.version.outputs.new == 'true'
+
+      - uses: docker/login-action@v4
+        if: steps.version.outputs.new == 'true'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Tag the deployed image with the version
+        if: steps.version.outputs.new == 'true'
+        run: docker buildx imagetools create --tag "$IMAGE:${{ steps.version.outputs.version }}" "$IMAGE:$SHA"
+
+      - name: Publish the release
+        if: steps.version.outputs.new == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: gh release create "v$VERSION" --target "$SHA" --title "v$VERSION" --notes-file notes.md --latest
