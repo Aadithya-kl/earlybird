@@ -103,12 +103,15 @@ class TextsTest {
         assertThat(Commands.MENU).extracting(c -> c.command()).contains("jobs");
     }
 
+    /** Issue #47: each step's card asks the question, so the text says only what to do. */
     @Test
     void onboardingStepsShowTheirProgress() {
-        assertThat(Texts.stepRoles())
-                .isEqualTo("<b>Roles</b> · step 1 of 5\nWhich kinds of roles do you want? Pick all that fit, then tap Next.");
+        assertThat(Texts.stepRoles()).isEqualTo("<b>Roles</b> · step 1 of 5\nPick all that fit, then tap Next.");
         assertThat(Texts.stepInternships(List.of(), List.of(), 0)).startsWith("<b>Internships</b> · step 4 of 5");
         assertThat(Texts.stepResume()).startsWith("<b>Resume</b> · step 5 of 5").contains("paperclip");
+        assertThat(List.of(Texts.stepRoles(), Texts.stepLocations(List.of()), Texts.stepExperience(List.of(), List.of())))
+                .noneMatch(t -> t.contains("Which kinds of roles") || t.contains("Where can you work")
+                        || t.contains("How much full-time"));
     }
 
     /** Issue #45: the setup message changes in place, so each step shows the answers given so far. */

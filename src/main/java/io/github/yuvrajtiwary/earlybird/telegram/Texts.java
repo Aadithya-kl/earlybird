@@ -58,15 +58,17 @@ final class Texts {
 
     // ------------------------------------------------------------------------------------ onboarding
 
-    /** Sent with one button, Set up my alerts; the five steps then appear in this same message (issue #45). */
+    /**
+     * Sent with one button, Set up my alerts; the five steps then appear in this same message (issue #45). The
+     * card above it carries the promise (issue #47), so this says how, in one sentence, and what's kept.
+     */
     static String welcome(String firstName) {
         String name = firstName == null || firstName.isBlank() ? "" : ", " + escape(firstName);
         return "<b>Welcome to EarlyBird" + name + "</b>\n\n"
                 + "I watch the careers pages of hundreds of tech companies and message you within minutes when a job "
-                + "that fits you goes live, with your match score and the skills you're missing.\n\n"
-                + "<i>I keep only your Telegram name, your preferences and the skills from your resume, never the "
-                + "file. /delete erases everything, any time.</i>\n\n"
-                + "Five quick questions and you're set. It takes about a minute.";
+                + "that fits you opens, with your match score and the skills you're missing.\n\n"
+                + "<i>Five quick questions, about a minute. I keep your answers and your resume's skills, never the "
+                + "file, and /delete erases everything.</i>";
     }
 
     /** "<b>Roles</b> · step 1 of 5". The first line is what stays once the step is answered. */
@@ -74,27 +76,27 @@ final class Texts {
         return "<b>" + name + "</b> · step " + n + " of " + STEPS;
     }
 
+    // Each step's card asks the question (issue #47), so the text only says what to do, then the answers so far.
+
     static String stepRoles() {
-        return step(1, "Roles") + "\nWhich kinds of roles do you want? Pick all that fit, then tap Next.";
+        return step(1, "Roles") + "\nPick all that fit, then tap Next.";
     }
 
     static String stepLocations(Collection<RoleCategory> roles) {
-        return step(2, "Locations") + "\nWhere can you work? Pick all that fit, then tap Next."
-                + soFar(roles, null, null);
+        return step(2, "Locations") + "\nPick all that fit, then tap Next." + soFar(roles, null, null);
     }
 
     static String stepExperience(Collection<RoleCategory> roles, Collection<LocationChoice> locations) {
-        return step(3, "Experience") + "\nHow much full-time work experience do you have?"
-                + soFar(roles, locations, null);
+        return step(3, "Experience") + "\nTap the closest. Count full-time work only." + soFar(roles, locations, null);
     }
 
     static String stepInternships(Collection<RoleCategory> roles, Collection<LocationChoice> locations, double years) {
-        return step(4, "Internships") + "\nShould I include internships?" + soFar(roles, locations, years);
+        return step(4, "Internships") + "\nShould I send internships too?" + soFar(roles, locations, years);
     }
 
     static String stepResume() {
-        return step(5, "Resume") + "\nSend your resume as a PDF and I'll pick out your skills, so I can score each "
-                + "job and tell you what you're missing. Attach it with the paperclip, as a file.\n\n" + CONSENT;
+        return step(5, "Resume") + "\nSend it as a PDF with the paperclip. I'll read your skills, so every alert "
+                + "shows your match and what you're missing.\n\n" + CONSENT;
     }
 
     /**
@@ -121,9 +123,9 @@ final class Texts {
      *                    message; 0 if none; -1 to say nothing about them (e.g. /start once set up)
      */
     static String alertsOn(Profile p, int openMatches) {
-        StringBuilder text = new StringBuilder("<b>You're all set. Alerts are on.</b>\n\n")
+        StringBuilder text = new StringBuilder("<b>Alerts are on</b>\n\n")
                 .append(profileCard(p)).append("\n\n")
-                .append("I'll message you here when a matching job goes live.");
+                .append("I'll message you here within minutes when a matching job opens.");
         if (openMatches == 1) {
             text.append("\n<b>One open job already matches you.</b> It's coming up next.");
         } else if (openMatches > 1) {
@@ -131,8 +133,7 @@ final class Texts {
         } else if (openMatches == 0) {
             text.append("\nNothing open matches you right now, so the first one will be brand new.");
         }
-        return text.append("\n<i>/jobs your best matches · /prefs to change anything · /help for all commands</i>")
-                .toString();
+        return text.append("\n<i>/jobs best matches · /prefs change anything · /help all commands</i>").toString();
     }
 
     // ------------------------------------------------------------------------------------ preferences
