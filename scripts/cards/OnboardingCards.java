@@ -2,6 +2,7 @@ import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Font;
 import java.awt.FontMetrics;
+import java.awt.GradientPaint;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.geom.Arc2D;
@@ -11,15 +12,21 @@ import java.awt.geom.Line2D;
 import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
 import java.io.File;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import javax.imageio.IIOImage;
 import javax.imageio.ImageIO;
+import javax.imageio.ImageWriteParam;
+import javax.imageio.ImageWriter;
+import javax.imageio.stream.ImageOutputStream;
 
 /**
  * Header cards for the bot's own messages (onboarding, preferences, /jobs, digest...). 1200x600 PNGs in the same
  * style as the company logo cards: white, one accent colour, Segoe UI. Every icon is drawn here with strokes, so the
  * cards need no third-party artwork.
- * Usage: java -Djava.awt.headless=true OnboardingCards.java <out-dir>
+ * Usage: java -Djava.awt.headless=true OnboardingCards.java <out-dir> [<brand-dir>]. With a brand dir it also writes
+ * the bot's profile photo (avatar.jpg) and description picture (description.png).
  */
 public class OnboardingCards {
 
@@ -57,33 +64,25 @@ public class OnboardingCards {
             ImageIO.write(render(c), "png", new File(out, c.file() + ".png"));
         }
         System.out.println(CARDS.size() + " cards -> " + out);
+        if (args.length > 1) { // the bot's profile photo and description picture (issue #41)
+            File brand = new File(args[1]);
+            brand.mkdirs();
+            writeJpeg(avatar(), new File(brand, "avatar.jpg"));
+            ImageIO.write(descriptionPicture(), "png", new File(brand, "description.png"));
+            System.out.println("profile photo and description picture -> " + brand);
+        }
     }
 
     static BufferedImage render(Card c) {
         BufferedImage img = new BufferedImage(W, H, BufferedImage.TYPE_INT_RGB);
-        Graphics2D g = img.createGraphics();
-        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-        g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-        g.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON);
-        g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
-        g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
+        Graphics2D g = canvas(img);
         g.setColor(BG);
         g.fillRect(0, 0, W, H);
-
-        // A faint sun rising in the bottom-right corner: warmth, without competing with the content.
-        g.setColor(GLOW);
-        g.fill(new Ellipse2D.Double(W - 330, H - 210, 560, 560));
-        g.setColor(new Color(0xFFEFDD));
-        stroke(g, 6f);
-        for (int deg : new int[] {105, 130, 155}) {
-            double a = Math.toRadians(deg), cx = W - 50, cy = H + 70;
-            g.draw(new Line2D.Double(cx + Math.cos(a) * 320, cy - Math.sin(a) * 320,
-                    cx + Math.cos(a) * 372, cy - Math.sin(a) * 372));
-        }
+        drawCornerSun(g, W, H);
 
         // Brand mark, top left: a small sunrise and the name (the welcome card spells the name out large).
         if (!c.file().equals("welcome")) {
-            drawSunrise(g, 86, 86, 18, 4.5f);
+            drawSunrise(g, 86, 86, 18, 4.5f, ACCENT);
             g.setFont(font(true, 30));
             g.setColor(INK);
             g.drawString("EarlyBird", 132, 96);
@@ -126,6 +125,96 @@ public class OnboardingCards {
         return img;
     }
 
+    /**
+     * The bot's profile photo: the welcome card's sunrise, in white on the accent colour. Telegram shows it as a
+     * circle and wants a JPEG. The mark sits a little above the centre, because the heavy half-sun and horizon pull
+     * the eye down.
+     */
+    static BufferedImage avatar() {
+        int s = 640;
+        BufferedImage img = new BufferedImage(s, s, BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = canvas(img);
+        g.setPaint(new GradientPaint(0, 0, new Color(0xF28A2C), 0, s, new Color(0xE0660A)));
+        g.fillRect(0, 0, s, s);
+        double r = 112;
+        drawSunrise(g, s / 2.0, s / 2.0 + 0.925 * r - 8, r, 32f, Color.WHITE);
+        g.dispose();
+        return img;
+    }
+
+    /**
+     * The picture above the description in an empty chat with the bot, set in BotFather (Edit Bot → Edit Description
+     * Picture), since the Bot API can't set it. It's the welcome card's look at 16:9, centred, with text large
+     * enough to read in a phone's chat bubble.
+     */
+    static BufferedImage descriptionPicture() {
+        int w = 1280, h = 720;
+        BufferedImage img = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = canvas(img);
+        g.setColor(BG);
+        g.fillRect(0, 0, w, h);
+        drawCornerSun(g, w, h);
+
+        String title = "EarlyBird", subtitle = "New jobs, the minute they go live";
+        Font titleFont = font(true, 92), subtitleFont = font(false, 44);
+        int ts = 260, gap = 64;
+        int textW = Math.max(g.getFontMetrics(titleFont).stringWidth(title),
+                g.getFontMetrics(subtitleFont).stringWidth(subtitle));
+        int tx = (w - (ts + gap + textW)) / 2, ty = (h - ts) / 2 - 12;
+        g.setColor(TINT);
+        g.fill(new RoundRectangle2D.Double(tx, ty, ts, ts, 66, 66));
+        drawSunrise(g, tx + ts / 2.0, ty + ts / 2.0 + 26, 50, 13f, ACCENT);
+
+        int x = tx + ts + gap;
+        g.setColor(INK);
+        g.setFont(titleFont);
+        g.drawString(title, x, ty + 124);
+        g.setColor(MUTED);
+        g.setFont(subtitleFont);
+        g.drawString(subtitle, x, ty + 198);
+        g.dispose();
+        return img;
+    }
+
+    /** A canvas with the quality settings every card uses. */
+    static Graphics2D canvas(BufferedImage img) {
+        Graphics2D g = img.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+        g.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON);
+        g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+        g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
+        return g;
+    }
+
+    /** A faint sun rising in the bottom-right corner: warmth, without competing with the content. */
+    static void drawCornerSun(Graphics2D g, int w, int h) {
+        g.setColor(GLOW);
+        g.fill(new Ellipse2D.Double(w - 330, h - 210, 560, 560));
+        g.setColor(new Color(0xFFEFDD));
+        stroke(g, 6f);
+        for (int deg : new int[] {105, 130, 155}) {
+            double a = Math.toRadians(deg), cx = w - 50, cy = h + 70;
+            g.draw(new Line2D.Double(cx + Math.cos(a) * 320, cy - Math.sin(a) * 320,
+                    cx + Math.cos(a) * 372, cy - Math.sin(a) * 372));
+        }
+    }
+
+    /** JPEG at high quality: Telegram wants profile photos as JPEG, and recompresses them anyway. */
+    static void writeJpeg(BufferedImage img, File file) throws IOException {
+        ImageWriter writer = ImageIO.getImageWritersByFormatName("jpg").next();
+        ImageWriteParam param = writer.getDefaultWriteParam();
+        param.setCompressionMode(ImageWriteParam.MODE_EXPLICIT);
+        param.setCompressionQuality(0.95f);
+        file.delete(); // the stream below overwrites in place without truncating
+        try (ImageOutputStream out = ImageIO.createImageOutputStream(file)) {
+            writer.setOutput(out);
+            writer.write(null, new IIOImage(img, null, null), param);
+        } finally {
+            writer.dispose();
+        }
+    }
+
     static Font font(boolean semibold, int size) {
         return new Font(semibold ? "Segoe UI Semibold" : "Segoe UI", Font.PLAIN, size);
     }
@@ -135,8 +224,8 @@ public class OnboardingCards {
     }
 
     /** Half a sun on a horizon line, with three short rays. */
-    static void drawSunrise(Graphics2D g, double cx, double cy, double r, float w) {
-        g.setColor(ACCENT);
+    static void drawSunrise(Graphics2D g, double cx, double cy, double r, float w, Color color) {
+        g.setColor(color);
         stroke(g, w);
         g.draw(new Arc2D.Double(cx - r, cy - r, 2 * r, 2 * r, 0, 180, Arc2D.OPEN));
         g.draw(new Line2D.Double(cx - r * 1.7, cy, cx + r * 1.7, cy));
@@ -151,7 +240,7 @@ public class OnboardingCards {
         float w = 11f;
         stroke(g, w);
         switch (icon) {
-            case "sunrise" -> drawSunrise(g, cx, cy + 22, 42, w);
+            case "sunrise" -> drawSunrise(g, cx, cy + 22, 42, w, ACCENT);
             case "briefcase" -> {
                 g.draw(new RoundRectangle2D.Double(cx - 62, cy - 30, 124, 84, 22, 22));
                 g.draw(new RoundRectangle2D.Double(cx - 24, cy - 56, 48, 26, 14, 14));
