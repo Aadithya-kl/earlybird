@@ -21,9 +21,10 @@ for it. See [CONTRIBUTING.md](CONTRIBUTING.md#versions-and-the-changelog).
 
 ### Changed
 - A new look ([#47](https://github.com/yuvrajtiwary-bitmesraece/earlybird/issues/47)):
-  - a new logo: a bird crossing the sun as it rises behind snowy peaks;
+  - a new logo: a bird crossing the sun as it rises behind snowy peaks, mirrored in a still lake;
   - navy, cloud grey and alpenglow pink instead of orange;
-  - every card a dawn sky, with the question or point as its title, so each card reads on its own;
+  - every card a dawn sky with its content on frosted glass, and the question or point as its title, so each card
+    reads on its own;
   - setup texts no longer repeat their card's question.
 - Setup happens in one message ([#45](https://github.com/yuvrajtiwary-bitmesraece/earlybird/issues/45)):
   - `/start` sends a welcome card with a single "Set up my alerts" button;
