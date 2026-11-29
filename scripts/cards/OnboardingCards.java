@@ -1,10 +1,13 @@
+import java.awt.AlphaComposite;
 import java.awt.BasicStroke;
 import java.awt.Color;
+import java.awt.Composite;
 import java.awt.Font;
 import java.awt.FontMetrics;
 import java.awt.GradientPaint;
 import java.awt.Graphics2D;
 import java.awt.RadialGradientPaint;
+import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.awt.Shape;
 import java.awt.geom.Area;
@@ -15,6 +18,8 @@ import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
 import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
+import java.awt.image.ConvolveOp;
+import java.awt.image.Kernel;
 import java.io.File;
 import java.io.IOException;
 import java.util.List;
@@ -105,46 +110,50 @@ public class OnboardingCards {
     static BufferedImage render(Card c) {
         BufferedImage img = new BufferedImage(W, H, BufferedImage.TYPE_INT_RGB);
         Graphics2D g = canvas(img);
-        dawn(g, W, H, true);
-        if (c.icon() == null) {
-            hero(g, W, H, 0);
+        boolean welcome = c.icon() == null;
+        dawn(g, W, H, true, !welcome); // the welcome card's logo carries its own sun: one sun per picture
+        if (welcome) {
+            hero(g, img, W, H);
             g.dispose();
             return img;
         }
 
-        // Brand, top left; the step, top right.
-        drawLogo(g, 118, 82, 54);
+        // Brand, top left; the step, top right: on the sky, above the glass.
+        drawMark(g, 118, 80, 56);
         g.setColor(CLOUD);
         g.setFont(font(true, 30));
-        g.drawString("EarlyBird", 160, 93);
+        g.drawString("EarlyBird", 160, 92);
         if (c.step() > 0) {
             String label = "STEP " + c.step() + " OF " + STEPS;
             g.setFont(font(true, 22).deriveFont(java.util.Map.of(java.awt.font.TextAttribute.TRACKING, 0.12)));
             g.setColor(ALPENGLOW);
-            g.drawString(label, W - 96 - g.getFontMetrics().stringWidth(label), 92);
+            g.drawString(label, W - 96 - g.getFontMetrics().stringWidth(label), 91);
         }
 
-        // Icon tile, then the title (the question or the point) and one line under it.
-        int tx = 96, ts = 196, ty = 176;
-        g.setColor(TILE);
-        g.fill(new RoundRectangle2D.Double(tx, ty, ts, ts, 52, 52));
+        // The content sits on a pane of frosted glass, the rising sun blurred behind it.
+        RoundRectangle2D pane = new RoundRectangle2D.Double(64, 136, W - 128, 300, 40, 40);
+        glass(g, img, pane);
+        int tx = 104, ts = 188, ty = 136 + (300 - 188) / 2;
+        g.setColor(new Color(242, 156, 176, 34));
+        g.fill(new RoundRectangle2D.Double(tx, ty, ts, ts, 48, 48));
         g.setColor(ALPENGLOW);
         drawIcon(g, c.icon(), tx + ts / 2.0, ty + ts / 2.0);
 
-        int x = tx + ts + 52, maxW = W - 96 - x;
+        // The title is the question or the point; one line under it.
+        int x = tx + ts + 48, maxW = W - 104 - x;
         g.setColor(CLOUD);
         g.setFont(fit(g, c.title(), true, 74, maxW));
-        g.drawString(c.title(), x, ty + 92);
+        g.drawString(c.title(), x, ty + 86);
         g.setColor(CLOUD_MUTED);
         g.setFont(fit(g, c.subtitle(), false, 34, maxW));
-        g.drawString(c.subtitle(), x, ty + 146);
+        g.drawString(c.subtitle(), x, ty + 138);
 
         // Progress, for the five setup steps.
         if (c.step() > 0) {
-            int gap = 12, h = 10, y = ty + 180;
+            int gap = 12, h = 10, y = ty + 168;
             double seg = (maxW - gap * (STEPS - 1)) / (double) STEPS;
             for (int i = 0; i < STEPS; i++) {
-                g.setColor(i < c.step() ? ALPENGLOW : TRACK);
+                g.setColor(i < c.step() ? ALPENGLOW : new Color(255, 255, 255, 34));
                 g.fill(new RoundRectangle2D.Double(x + i * (seg + gap), y, seg, h, h, h));
             }
         }
@@ -152,23 +161,29 @@ public class OnboardingCards {
         return img;
     }
 
-    /** The welcome composition: the logo, the name, the promise and its three points, centred as one block. */
-    static void hero(Graphics2D g, int w, int h, int lift) {
+    /**
+     * The welcome composition: the logo with its reflection on the open sky, and beside it, on frosted glass, the
+     * name, the promise and its three points.
+     */
+    static void hero(Graphics2D g, BufferedImage img, int w, int h) {
         String tagline = CARDS.getFirst().subtitle();
-        Font title = font(true, 92), line = font(false, 38), chip = font(true, 24);
-        int logoBox = 232, gap = 56;
+        Font title = font(true, 88), line = font(false, 36), chip = font(true, 24);
+        int pad = 48, logoBox = (int) (h * 0.42);
         int textW = Math.max(g.getFontMetrics(title).stringWidth("EarlyBird"),
                 Math.max(g.getFontMetrics(line).stringWidth(tagline), chipsWidth(g, chip)));
-        int left = (w - (logoBox + gap + textW)) / 2, top = h / 2 - 150 - lift;
-        drawLogo(g, left + logoBox / 2.0, top + 132, logoBox);
-        int x = left + logoBox + gap;
+        int paneW = textW + 2 * pad, paneH = 262, gap = 44;
+        int left = (w - (logoBox + gap + paneW)) / 2, paneX = left + logoBox + gap, paneY = (h - paneH) / 2 - h / 30;
+        drawLogo(g, left + logoBox / 2.0, paneY + paneH / 2.0 - logoBox * 0.12, logoBox);
+
+        glass(g, img, new RoundRectangle2D.Double(paneX, paneY, paneW, paneH, 40, 40));
+        int x = paneX + pad;
         g.setColor(CLOUD);
         g.setFont(title);
-        g.drawString("EarlyBird", x, top + 120);
+        g.drawString("EarlyBird", x, paneY + 108);
         g.setColor(CLOUD_MUTED);
         g.setFont(line);
-        g.drawString(tagline, x, top + 182);
-        chips(g, chip, x, top + 222);
+        g.drawString(tagline, x, paneY + 164);
+        chips(g, chip, x, paneY + 192);
     }
 
     static int chipsWidth(Graphics2D g, Font f) {
@@ -196,9 +211,9 @@ public class OnboardingCards {
         int s = 640;
         BufferedImage img = new BufferedImage(s, s, BufferedImage.TYPE_INT_RGB);
         Graphics2D g = canvas(img);
-        dawn(g, s, s, false);
-        // Sized so the range's feet clear Telegram's circular crop, and centred on the mark's own height.
-        drawLogo(g, s / 2.0, s / 2.0 + (logo == 'a' ? -10 : 12), 470);
+        dawn(g, s, s, false, false);
+        // Sized so the scene clears Telegram's circular crop, and centred on its own height, reflection included.
+        drawLogo(g, s / 2.0, s / 2.0 - 36, 430);
         g.dispose();
         return img;
     }
@@ -211,10 +226,58 @@ public class OnboardingCards {
         int w = 1280, h = 720;
         BufferedImage img = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
         Graphics2D g = canvas(img);
-        dawn(g, w, h, true);
-        hero(g, w, h, 30);
+        dawn(g, w, h, true, false); // the logo carries the sun here too
+        hero(g, img, w, h);
         g.dispose();
         return img;
+    }
+
+    /**
+     * Frosted glass over what's already drawn on {@code img}: the scene behind {@code pane} blurred, a faint white
+     * veil, a sheen on its upper half, and a hairline edge.
+     */
+    static void glass(Graphics2D g, BufferedImage img, RoundRectangle2D pane) {
+        int radius = 24;
+        Rectangle b = pane.getBounds();
+        int x0 = Math.max(0, b.x - radius), y0 = Math.max(0, b.y - radius);
+        int x1 = Math.min(img.getWidth(), b.x + b.width + radius), y1 = Math.min(img.getHeight(), b.y + b.height + radius);
+        BufferedImage behind = new BufferedImage(x1 - x0, y1 - y0, BufferedImage.TYPE_INT_RGB);
+        Graphics2D bg = behind.createGraphics();
+        bg.drawImage(img.getSubimage(x0, y0, x1 - x0, y1 - y0), 0, 0, null);
+        bg.dispose();
+        BufferedImage blurred = blur(blur(behind, radius), radius / 2);
+
+        Shape clip = g.getClip();
+        g.setClip(pane);
+        g.drawImage(blurred, x0, y0, null);
+        g.setColor(new Color(16, 23, 46, 70)); // smoked glass: what shows through stays soft behind the text
+        g.fill(pane);
+        g.setColor(new Color(255, 255, 255, 16));
+        g.fill(pane);
+        g.setPaint(new GradientPaint(0, b.y, new Color(255, 255, 255, 26), 0, b.y + b.height / 2f,
+                new Color(255, 255, 255, 0)));
+        g.fill(pane);
+        g.setClip(clip);
+        g.setColor(new Color(255, 255, 255, 54));
+        g.setStroke(new BasicStroke(1.5f));
+        g.draw(pane);
+    }
+
+    /** A Gaussian blur in two passes; the outer {@code radius} pixels are left as they were. */
+    static BufferedImage blur(BufferedImage src, int radius) {
+        int size = radius * 2 + 1;
+        float[] k = new float[size];
+        double sigma = radius / 2.5, sum = 0;
+        for (int i = 0; i < size; i++) {
+            double x = i - radius;
+            k[i] = (float) Math.exp(-x * x / (2 * sigma * sigma));
+            sum += k[i];
+        }
+        for (int i = 0; i < size; i++) {
+            k[i] /= (float) sum;
+        }
+        BufferedImage across = new ConvolveOp(new Kernel(size, 1, k), ConvolveOp.EDGE_NO_OP, null).filter(src, null);
+        return new ConvolveOp(new Kernel(1, size, k), ConvolveOp.EDGE_NO_OP, null).filter(across, null);
     }
 
     // ------------------------------------------------------------------------------------ scenery
@@ -230,8 +293,12 @@ public class OnboardingCards {
         return g;
     }
 
-    /** Night warming to dawn: navy from top to bottom, a pink glow low on the right, and two soft ridges. */
-    static void dawn(Graphics2D g, int w, int h, boolean ridges) {
+    /**
+     * Night warming to dawn: navy from top to bottom, a pink glow low on the right, two soft ridges and, with
+     * {@code sun}, the sun rising behind them for the glass to blur. Pictures whose logo has its own sun leave it
+     * out: one sun per picture.
+     */
+    static void dawn(Graphics2D g, int w, int h, boolean ridges, boolean sun) {
         g.setPaint(new GradientPaint(0, 0, NAVY_TOP, 0, h, NAVY_BOTTOM));
         g.fillRect(0, 0, w, h);
         g.setPaint(new RadialGradientPaint(new Point2D.Double(w * 0.80, h * 1.02), h * 0.72f,
@@ -242,6 +309,16 @@ public class OnboardingCards {
             return;
         }
         double s = h / 600.0;
+        if (sun) {
+            // Low in the right corner, so behind the glass it is a glow at the pane's edge, never under its text.
+            double sunX = w * 0.90, sunY = h - 100 * s, sunR = 112 * s;
+            g.setPaint(new RadialGradientPaint(new Point2D.Double(sunX, sunY), (float) (sunR * 1.9),
+                    new float[] {0f, 0.5f, 1f}, new Color[] {new Color(242, 156, 176, 70),
+                            new Color(242, 156, 176, 22), new Color(242, 156, 176, 0)}));
+            g.fill(new Ellipse2D.Double(sunX - sunR * 1.9, sunY - sunR * 1.9, sunR * 3.8, sunR * 3.8));
+            g.setColor(ALPENGLOW);
+            g.fill(new Ellipse2D.Double(sunX - sunR, sunY - sunR, 2 * sunR, 2 * sunR));
+        }
         g.setColor(RIDGE_FAR);
         g.fill(ridge(w, h, s, new double[][] {{0, 70}, {0.10, 112}, {0.19, 80}, {0.30, 132}, {0.40, 88}, {0.50, 122},
                 {0.60, 84}, {0.72, 146}, {0.83, 94}, {0.92, 120}, {1.0, 86}}));
@@ -263,12 +340,60 @@ public class OnboardingCards {
 
     // ------------------------------------------------------------------------------------ the logo
 
+    /** The full logo, for the profile photo and the welcome pictures: the scene and its reflection in the water. */
     static void drawLogo(Graphics2D g, double cx, double cy, double s) {
+        if (logo == 'a') {
+            drawBirdOverSun(g, cx, cy, s);
+        } else {
+            drawMountainLake(g, cx, cy, s);
+        }
+    }
+
+    /** The compact mark, for small sizes such as the cards' brand row: no reflection, which would only be noise. */
+    static void drawMark(Graphics2D g, double cx, double cy, double s) {
         if (logo == 'a') {
             drawBirdOverSun(g, cx, cy, s);
         } else {
             drawMountainDawn(g, cx, cy, s);
         }
+    }
+
+    /**
+     * The logo: the mountain dawn mirrored in a still lake below, squashed, fading with depth and broken into
+     * ripples that drift a little sideways, so it reads as water.
+     */
+    static void drawMountainLake(Graphics2D g, double cx, double cy, double s) {
+        double top = cy - 0.40 * s, base = cy + 0.26 * s, left = cx - 0.62 * s;
+        int w = (int) Math.ceil(1.24 * s), h = (int) Math.ceil(base - top);
+        int x = (int) Math.round(left), y = (int) Math.round(top), waterline = y + h;
+        drawMountainDawn(g, cx, cy, s, true);
+        // The water mirrors the peaks and the sun; the bird flies above it, out of the reflection.
+        BufferedImage scene = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D sg = canvas(scene);
+        sg.translate(-left, -top);
+        drawMountainDawn(sg, cx, cy, s, false);
+        sg.dispose();
+
+        Shape clip = g.getClip();
+        Composite composite = g.getComposite();
+        double depth = 0.36 * s, band = 0.050 * s, gap = 0.013 * s, rippleY = waterline + 0.016 * s;
+        double[] drift = {0, 0.014, -0.012, 0.016, -0.010, 0.012};
+        for (int i = 0; i < drift.length; i++) {
+            // Each ripple a little thinner, fainter and narrower than the one above it: water receding.
+            double bh = band * (1 - i * 0.12), inset = w * 0.045 * i;
+            g.setClip(new Rectangle2D.Double(x + inset, rippleY, w - 2 * inset, bh));
+            g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, (float) (0.60 - i * 0.085)));
+            int dx = x + (int) Math.round(drift[i] * s);
+            // Mirrored: the waterline (the scene's bottom row) maps to the top of the reflection.
+            g.drawImage(scene, dx, waterline, dx + w, waterline + (int) Math.round(depth), 0, h, w, 0, null);
+            rippleY += bh + gap;
+        }
+        g.setClip(clip);
+        g.setComposite(composite);
+        // The water's edge: a fine bright line along the shore.
+        g.setColor(new Color(238, 241, 246, 110));
+        g.setStroke(new BasicStroke((float) Math.max(1.5, 0.008 * s), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g.draw(new Line2D.Double(cx - 0.50 * s, waterline + 0.004 * s, cx + 0.50 * s, waterline + 0.004 * s));
     }
 
     /** A gull in flight: two wings that taper to their tips, thickest where they meet. */
@@ -288,6 +413,10 @@ public class OnboardingCards {
      * pink. The sun stops at the range's base, so the mark sits on a straight line.
      */
     static void drawMountainDawn(Graphics2D g, double cx, double cy, double s) {
+        drawMountainDawn(g, cx, cy, s, true);
+    }
+
+    static void drawMountainDawn(Graphics2D g, double cx, double cy, double s, boolean withBird) {
         double r = 0.33 * s, sunY = cy - 0.02 * s, base = cy + 0.26 * s;
         Area sun = new Area(new Ellipse2D.Double(cx - r, sunY - r, 2 * r, 2 * r));
         sun.intersect(new Area(new Rectangle2D.Double(cx - s, cy - s, 2 * s, base - (cy - s))));
@@ -312,23 +441,34 @@ public class OnboardingCards {
         fillSplit(g, slopes, lit, SLOPE_LIT, SLOPE_SHADE);
         fillSplit(g, snow, lit, ALPENGLOW_SOFT, CLOUD);
 
-        g.setColor(NAVY);
-        g.fill(bird(cx + 0.03 * s, cy - 0.20 * s, 0.34 * s));
+        if (withBird) {
+            g.setColor(NAVY);
+            g.fill(bird(cx + 0.03 * s, cy - 0.20 * s, 0.34 * s));
+        }
     }
 
-    /** The alternative logo ({@code --logo=a}): a bird crossing a sun that rises out of the water. */
+    /**
+     * The alternative logo ({@code --logo=a}): a bird crossing the sun as it rises out of the water, its reflection
+     * breaking into pink ripples that grow shorter and fainter with depth.
+     */
     static void drawBirdOverSun(Graphics2D g, double cx, double cy, double s) {
-        double horizon = cy + 0.17 * s, r = 0.36 * s, gap = 0.05 * s;
-        Area sun = new Area(new Ellipse2D.Double(cx - r, horizon + 0.04 * s - r, 2 * r, 2 * r));
-        sun.intersect(new Area(new Rectangle2D.Double(cx - s, cy - s, 2 * s, horizon - gap - (cy - s))));
+        double horizon = cy + 0.06 * s, r = 0.34 * s;
+        Area sun = new Area(new Ellipse2D.Double(cx - r, horizon + 0.02 * s - r, 2 * r, 2 * r));
+        sun.intersect(new Area(new Rectangle2D.Double(cx - s, cy - s, 2 * s, horizon - 0.03 * s - (cy - s))));
         g.setColor(ALPENGLOW);
         g.fill(sun);
         g.setColor(NAVY);
-        g.fill(bird(cx + 0.01 * s, horizon - 0.21 * s, 0.40 * s));
+        g.fill(bird(cx + 0.01 * s, horizon - 0.19 * s, 0.38 * s));
         g.setColor(CLOUD);
-        g.setStroke(new BasicStroke((float) (0.05 * s), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-        g.draw(new Line2D.Double(cx - 0.46 * s, horizon, cx + 0.46 * s, horizon));
-        g.draw(new Line2D.Double(cx - 0.26 * s, horizon + 0.11 * s, cx + 0.26 * s, horizon + 0.11 * s));
+        g.setStroke(new BasicStroke((float) (0.026 * s), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g.draw(new Line2D.Double(cx - 0.47 * s, horizon, cx + 0.47 * s, horizon));
+        double[] widths = {0.62, 0.48, 0.34, 0.21, 0.10};
+        g.setStroke(new BasicStroke((float) (0.034 * s), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        for (int i = 0; i < widths.length; i++) {
+            double y = horizon + 0.07 * s + i * 0.062 * s, half = widths[i] / 2 * s, shift = (i % 2 == 0 ? 1 : -1) * 0.012 * s;
+            g.setColor(new Color(242, 156, 176, 235 - i * 38));
+            g.draw(new Line2D.Double(cx - half + shift, y, cx + half + shift, y));
+        }
     }
 
     /** Fills {@code shape}: the part inside {@code lit} in one colour, the rest in the other. */
