@@ -67,10 +67,12 @@ class CatchUpTest {
     @Test
     void recognisesIndianLocations() {
         for (String yes : List.of("Bengaluru, Karnataka", "Bangalore", "Remote - India", "Gurugram, HR", "New Delhi",
-                "Hyderabad / Pune", "MUMBAI", "Kochi, Kerala", "Thiruvananthapuram")) {
+                "Hyderabad / Pune", "MUMBAI", "Kochi, Kerala", "Thiruvananthapuram", "India", "Delhi-NCR",
+                "Remote (India)")) {
             assertThat(CatchUp.isIndian(yes)).as(yes).isTrue();
         }
-        for (String no : List.of("London", "Remote - US", "San Francisco, CA", "Singapore")) {
+        for (String no : List.of("London", "Remote - US", "San Francisco, CA", "Singapore", "Indianapolis, IN",
+                "Indiana, United States", "INDIANA")) {
             assertThat(CatchUp.isIndian(no)).as(no).isFalse();
         }
         assertThat(CatchUp.isIndian(null)).isFalse();
