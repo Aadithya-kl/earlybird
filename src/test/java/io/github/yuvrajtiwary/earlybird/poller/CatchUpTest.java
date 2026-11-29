@@ -95,6 +95,17 @@ class CatchUpTest {
         assertThat(CatchUp.isIndian("Thanet, Kent")).isFalse();
     }
 
+    /**
+     * Issue #33: the names go into {@link CatchUp#INDIA_LOCATION} unquoted, because Postgres runs that pattern too
+     * and has no {@code \Q...\E}. So each must be plain lower-case words: a name with a regex character in it would
+     * change what the pattern matches.
+     */
+    @Test
+    void cityNamesAreSafeToJoinIntoThePattern() {
+        assertThat(Cities.names()).allSatisfy(name -> assertThat(name).matches("[a-z]+( [a-z]+)*"));
+        assertThat(CatchUp.INDIA_LOCATION).contains("|lucknow|", "|new delhi|");
+    }
+
     @Test
     void fillsDescriptionsForTheWantedJobsOnly() {
         UUID a = UUID.randomUUID(), b = UUID.randomUUID(), gone = UUID.randomUUID();
