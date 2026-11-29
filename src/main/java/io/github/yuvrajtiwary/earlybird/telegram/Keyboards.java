@@ -15,48 +15,93 @@ import java.util.List;
  * short prefix plus a code, e.g. {@code r:backend} or {@code l:blr}. A test checks every button's size.
  *
  * <ul>
- *   <li>{@code r:} toggle role, {@code l:} toggle location ({@code :done} to finish)
+ *   <li>{@code go:setup} start the setup steps, {@code b:back} the previous setup step
+ *   <li>{@code r:} toggle role, {@code l:} toggle location ({@code :done} for Next or Done)
  *   <li>{@code x:} experience, {@code i:} internships, {@code cv:skip} skip the resume
  *   <li>{@code p:} preferences menu, {@code s:} min score, {@code c:} daily cap, {@code del:} delete confirm
  * </ul>
+ *
+ * <p>Setup (issue #45) happens in one message, so its pickers carry « Back and Next ➜. The /prefs editors reuse
+ * the same choices with Done.
  */
 final class Keyboards {
 
     static final String CHECK = "✓ ";
+    static final String BACK = "b:back";
 
     private Keyboards() {}
 
+    // ------------------------------------------------------------------------------------ setup
+
+    /** The welcome message's one button; the steps then follow in that same message. */
+    static InlineKeyboardMarkup welcome() {
+        return new InlineKeyboardMarkup(List.of(List.of(callback("Set up my alerts ➜", "go:setup"))));
+    }
+
+    static InlineKeyboardMarkup setupRoles(Collection<RoleCategory> selected) {
+        return withNav(twoPerRow(roleButtons(selected)), false, "r:done");
+    }
+
+    static InlineKeyboardMarkup setupLocations(Collection<LocationChoice> selected) {
+        return withNav(twoPerRow(locationButtons(selected)), true, "l:done");
+    }
+
+    static InlineKeyboardMarkup setupExperience() {
+        return withNav(twoPerRow(experienceButtons()), true, null);
+    }
+
+    static InlineKeyboardMarkup setupInternships() {
+        return withNav(List.of(internshipButtons()), true, null);
+    }
+
+    static InlineKeyboardMarkup setupResume() {
+        return new InlineKeyboardMarkup(List.of(List.of(callback("« Back", BACK), callback("Skip for now", "cv:skip"))));
+    }
+
+    // ------------------------------------------------------------------------------------ /prefs editors
+
     static InlineKeyboardMarkup roles(Collection<RoleCategory> selected) {
+        return withDone(twoPerRow(roleButtons(selected)), "r:done");
+    }
+
+    static InlineKeyboardMarkup locations(Collection<LocationChoice> selected) {
+        return withDone(twoPerRow(locationButtons(selected)), "l:done");
+    }
+
+    static InlineKeyboardMarkup experience() {
+        return new InlineKeyboardMarkup(twoPerRow(experienceButtons()));
+    }
+
+    static InlineKeyboardMarkup internships() {
+        return new InlineKeyboardMarkup(List.of(internshipButtons()));
+    }
+
+    private static List<InlineKeyboardButton> roleButtons(Collection<RoleCategory> selected) {
         List<InlineKeyboardButton> buttons = new ArrayList<>();
         for (RoleCategory role : Labels.ROLES) {
             buttons.add(callback((selected.contains(role) ? CHECK : "") + Labels.role(role), "r:" + Labels.code(role)));
         }
-        return withDone(twoPerRow(buttons), "r:done");
+        return buttons;
     }
 
-    static InlineKeyboardMarkup locations(Collection<LocationChoice> selected) {
+    private static List<InlineKeyboardButton> locationButtons(Collection<LocationChoice> selected) {
         List<InlineKeyboardButton> buttons = new ArrayList<>();
         for (LocationChoice location : LocationChoice.values()) {
             buttons.add(callback((selected.contains(location) ? CHECK : "") + location.label(), "l:" + location.code()));
         }
-        return withDone(twoPerRow(buttons), "l:done");
+        return buttons;
     }
 
-    static InlineKeyboardMarkup experience() {
+    private static List<InlineKeyboardButton> experienceButtons() {
         List<InlineKeyboardButton> buttons = new ArrayList<>();
         for (Labels.Experience e : Labels.EXPERIENCE) {
             buttons.add(callback(e.label(), "x:" + e.code()));
         }
-        return new InlineKeyboardMarkup(twoPerRow(buttons));
+        return buttons;
     }
 
-    static InlineKeyboardMarkup internships() {
-        return new InlineKeyboardMarkup(List.of(List.of(
-                callback("Yes, include them", "i:y"), callback("Full-time only", "i:n"))));
-    }
-
-    static InlineKeyboardMarkup skipResume() {
-        return new InlineKeyboardMarkup(List.of(List.of(callback("Skip for now", "cv:skip"))));
+    private static List<InlineKeyboardButton> internshipButtons() {
+        return List.of(callback("Yes, include them", "i:y"), callback("Full-time only", "i:n"));
     }
 
     static InlineKeyboardMarkup cancelUpload() {
@@ -93,8 +138,10 @@ final class Keyboards {
 
     /** Every keyboard the bot can show; the callback-size test walks these. */
     static List<InlineKeyboardMarkup> all() {
-        return List.of(roles(Labels.ROLES), locations(List.of(LocationChoice.values())), experience(), internships(),
-                skipResume(), cancelUpload(), prefsMenu(), minScore(55), dailyCap(10), confirmDelete());
+        return List.of(welcome(), setupRoles(Labels.ROLES), setupLocations(List.of(LocationChoice.values())),
+                setupExperience(), setupInternships(), setupResume(), roles(Labels.ROLES),
+                locations(List.of(LocationChoice.values())), experience(), internships(), cancelUpload(), prefsMenu(),
+                minScore(55), dailyCap(10), confirmDelete());
     }
 
     private static List<List<InlineKeyboardButton>> twoPerRow(List<InlineKeyboardButton> buttons) {
@@ -108,6 +155,20 @@ final class Keyboards {
     private static InlineKeyboardMarkup withDone(List<List<InlineKeyboardButton>> rows, String doneData) {
         List<List<InlineKeyboardButton>> all = new ArrayList<>(rows);
         all.add(List.of(callback("Done ➜", doneData)));
+        return new InlineKeyboardMarkup(all);
+    }
+
+    /** A setup step's last row: « Back (from step 2 on), and Next ➜ for the pick-several steps. */
+    private static InlineKeyboardMarkup withNav(List<List<InlineKeyboardButton>> rows, boolean back, String nextData) {
+        List<InlineKeyboardButton> nav = new ArrayList<>();
+        if (back) {
+            nav.add(callback("« Back", BACK));
+        }
+        if (nextData != null) {
+            nav.add(callback("Next ➜", nextData));
+        }
+        List<List<InlineKeyboardButton>> all = new ArrayList<>(rows);
+        all.add(nav);
         return new InlineKeyboardMarkup(all);
     }
 

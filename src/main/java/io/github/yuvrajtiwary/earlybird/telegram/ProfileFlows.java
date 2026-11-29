@@ -11,20 +11,30 @@ import io.github.yuvrajtiwary.earlybird.telegram.Session.Draft;
 import io.github.yuvrajtiwary.earlybird.telegram.Session.State;
 import io.github.yuvrajtiwary.earlybird.telegram.Cards.Card;
 import io.github.yuvrajtiwary.earlybird.telegram.api.CallbackQuery;
+import io.github.yuvrajtiwary.earlybird.telegram.api.InlineKeyboardMarkup;
+import io.github.yuvrajtiwary.earlybird.telegram.api.Message;
 import io.github.yuvrajtiwary.earlybird.telegram.api.TelegramApi;
+import io.github.yuvrajtiwary.earlybird.telegram.api.TelegramException;
 import io.github.yuvrajtiwary.earlybird.telegram.api.TgUser;
 import java.time.Clock;
 import java.util.List;
 import java.util.Optional;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 
 /**
  * Onboarding (spec 1.1: roles → locations → experience → internships → resume → summary) and the /prefs
- * editors, which reuse the same pickers. State lives in {@link Session}, so a redeploy mid-way loses nothing.
+ * editors, which reuse the same choices. State lives in {@link Session}, so a redeploy mid-way loses nothing.
  * The profile row is written after step 4, so the resume step (5) has somewhere to save skills; the user
  * becomes {@code active}, and alerts start, only when they finish.
+ *
+ * <p>Setup happens in one message (issue #45): /start sends the welcome card with one button, and each answer
+ * edits that message into the next step, with « Back from step 2. Skipping the resume turns it into "all set".
  */
 class ProfileFlows {
+
+    private static final Logger log = LoggerFactory.getLogger(ProfileFlows.class);
 
     static final String STALE = "That menu is out of date.";
 
@@ -54,9 +64,12 @@ class ProfileFlows {
     /**
      * After onboarding or a change that affects matching: up to 3 matches among open jobs from the last 30 days
      * (the matcher role; absent in a bot-only process). They arrive as normal alerts, labelled as recent.
+     *
+     * @return how many were sent, or -1 in a process without the matcher role
      */
-    void sendRecentMatches(User user) {
-        recentMatches.ifAvailable(r -> r.sendTo(user.id()));
+    int sendRecentMatches(User user) {
+        RecentMatches r = recentMatches.getIfAvailable();
+        return r == null ? -1 : r.sendTo(user.id());
     }
 
     /** /jobs: the user's best open matches right now (issue #14). Empty in a process without the matcher role. */
@@ -79,29 +92,47 @@ class ProfileFlows {
             return;
         }
         if (!session.state().onboarding()) {
-            session = new Session(State.ONBOARDING_ROLES, Draft.empty());
-            sessions.save(user.id(), session);
-            api.sendMessage(chatId, Texts.welcome(from.firstName()), null, cards.url(Card.WELCOME));
+            // A new setup (issue #45): the welcome card with one button; the five steps follow in that message.
+            Message welcome = api.sendMessage(chatId, Texts.welcome(from.firstName()), Keyboards.welcome(),
+                    cards.url(Card.WELCOME));
+            sessions.save(user.id(), new Session(State.ONBOARDING_ROLES, Draft.empty().withMessageId(welcome.messageId())));
+            return;
         }
-        sendStep(chatId, session);
+        // /start again half-way: the current step as a new message, which the rest of the setup continues in.
+        Screen s = screen(session);
+        Message step = api.sendMessage(chatId, s.text(), s.keyboard(), cards.url(s.card()));
+        sessions.save(user.id(), session.with(session.draft().withMessageId(step.messageId())));
     }
 
-    /** (Re)sends the current onboarding step, e.g. when /start is sent again half-way. */
-    private void sendStep(long chatId, Session session) {
+    /** What a setup step shows: its text with the answers so far, its picker and its header card. */
+    private record Screen(String text, InlineKeyboardMarkup keyboard, Card card) {}
+
+    private static Screen screen(Session session) {
         Draft d = session.draft();
-        switch (session.state()) {
-            case ONBOARDING_ROLES -> api.sendMessage(chatId, Texts.stepRoles(), Keyboards.roles(roles(d)), cards.url(Card.ROLES));
-            case ONBOARDING_LOCATIONS -> api.sendMessage(chatId, Texts.stepLocations(), Keyboards.locations(locations(d)), cards.url(Card.LOCATIONS));
-            case ONBOARDING_EXPERIENCE -> api.sendMessage(chatId, Texts.stepExperience(), Keyboards.experience(), cards.url(Card.EXPERIENCE));
-            case ONBOARDING_INTERNSHIPS -> api.sendMessage(chatId, Texts.stepInternships(), Keyboards.internships(), cards.url(Card.INTERNSHIPS));
-            case ONBOARDING_RESUME -> api.sendMessage(chatId, Texts.stepResume(), Keyboards.skipResume(), cards.url(Card.RESUME));
-            default -> { }
-        }
+        return switch (session.state()) {
+            case ONBOARDING_ROLES -> new Screen(Texts.stepRoles(), Keyboards.setupRoles(roles(d)), Card.ROLES);
+            case ONBOARDING_LOCATIONS -> new Screen(Texts.stepLocations(roles(d)),
+                    Keyboards.setupLocations(locations(d)), Card.LOCATIONS);
+            case ONBOARDING_EXPERIENCE -> new Screen(Texts.stepExperience(roles(d), locations(d)),
+                    Keyboards.setupExperience(), Card.EXPERIENCE);
+            case ONBOARDING_INTERNSHIPS -> new Screen(Texts.stepInternships(roles(d), locations(d),
+                    d.years() == null ? 0 : d.years()), Keyboards.setupInternships(), Card.INTERNSHIPS);
+            case ONBOARDING_RESUME -> new Screen(Texts.stepResume(), Keyboards.setupResume(), Card.RESUME);
+            default -> throw new IllegalStateException("not a setup step: " + session.state());
+        };
+    }
+
+    /** Saves {@code next} and turns the tapped setup message into its step, in place. */
+    private void moveTo(User user, long chatId, long messageId, Session next) {
+        Session saved = next.with(next.draft().withMessageId(messageId));
+        sessions.save(user.id(), saved);
+        Screen s = screen(saved);
+        api.editMessageText(chatId, messageId, s.text(), s.keyboard(), cards.url(s.card()));
     }
 
     // ----------------------------------------------------------------------------------------- buttons
 
-    /** Handles r:, l:, x:, i:, cv:, p:, s: and c: buttons. Returns a short toast for the tap, or null. */
+    /** Handles go:, b:, r:, l:, x:, i:, cv:, p:, s: and c: buttons. Returns a short toast for the tap, or null. */
     String onCallback(User user, CallbackQuery cq) {
         String data = cq.data();
         long chatId = cq.message().chat().id();
@@ -110,6 +141,8 @@ class ProfileFlows {
         String prefix = data.substring(0, data.indexOf(':'));
         String value = data.substring(data.indexOf(':') + 1);
         return switch (prefix) {
+            case "go" -> setupTapped(user, session, chatId, messageId);
+            case "b" -> backTapped(user, session, chatId, messageId);
             case "r" -> roleTapped(user, session, value, chatId, messageId);
             case "l" -> locationTapped(user, session, value, chatId, messageId);
             case "x" -> experienceTapped(user, session, value, chatId, messageId);
@@ -122,27 +155,51 @@ class ProfileFlows {
         };
     }
 
+    /** "Set up my alerts" on the welcome message: the current step takes its place. */
+    private String setupTapped(User user, Session session, long chatId, long messageId) {
+        if (!session.state().onboarding()) {
+            return STALE;
+        }
+        moveTo(user, chatId, messageId, session);
+        return null;
+    }
+
+    /** « Back: the previous step, with its answer still picked, so it can be changed. */
+    private String backTapped(User user, Session session, long chatId, long messageId) {
+        State previous = switch (session.state()) {
+            case ONBOARDING_LOCATIONS -> State.ONBOARDING_ROLES;
+            case ONBOARDING_EXPERIENCE -> State.ONBOARDING_LOCATIONS;
+            case ONBOARDING_INTERNSHIPS -> State.ONBOARDING_EXPERIENCE;
+            case ONBOARDING_RESUME -> State.ONBOARDING_INTERNSHIPS;
+            default -> null;
+        };
+        if (previous == null) {
+            return STALE;
+        }
+        moveTo(user, chatId, messageId, session.with(previous));
+        return null;
+    }
+
     private String roleTapped(User user, Session session, String value, long chatId, long messageId) {
         if (session.state() != State.ONBOARDING_ROLES && session.state() != State.EDIT_ROLES) {
             return STALE;
         }
+        boolean setup = session.state() == State.ONBOARDING_ROLES;
         if (!value.equals("done")) {
             if (Labels.roleByCode(value).isEmpty()) {
                 return STALE;
             }
             Session next = session.with(session.draft().toggleRole(value));
             sessions.save(user.id(), next);
-            api.editMessageReplyMarkup(chatId, messageId, Keyboards.roles(roles(next.draft())));
+            List<RoleCategory> picked = roles(next.draft());
+            api.editMessageReplyMarkup(chatId, messageId, setup ? Keyboards.setupRoles(picked) : Keyboards.roles(picked));
             return null;
         }
         if (session.draft().roles().isEmpty()) {
             return "Pick at least one role.";
         }
-        if (session.state() == State.ONBOARDING_ROLES) {
-            Session next = session.with(State.ONBOARDING_LOCATIONS);
-            sessions.save(user.id(), next);
-            api.editMessageText(chatId, messageId, done(Texts.stepRoles(), Texts.roles(roles(next.draft()))), null);
-            api.sendMessage(chatId, Texts.stepLocations(), Keyboards.locations(locations(next.draft())), cards.url(Card.LOCATIONS));
+        if (setup) {
+            moveTo(user, chatId, messageId, session.with(State.ONBOARDING_LOCATIONS));
             return null;
         }
         Profile p = current(user);
@@ -158,24 +215,23 @@ class ProfileFlows {
         if (session.state() != State.ONBOARDING_LOCATIONS && session.state() != State.EDIT_LOCATIONS) {
             return STALE;
         }
+        boolean setup = session.state() == State.ONBOARDING_LOCATIONS;
         if (!value.equals("done")) {
             if (LocationChoice.byCode(value).isEmpty()) {
                 return STALE;
             }
             Session next = session.with(session.draft().toggleLocation(value));
             sessions.save(user.id(), next);
-            api.editMessageReplyMarkup(chatId, messageId, Keyboards.locations(locations(next.draft())));
+            List<LocationChoice> picked = locations(next.draft());
+            api.editMessageReplyMarkup(chatId, messageId,
+                    setup ? Keyboards.setupLocations(picked) : Keyboards.locations(picked));
             return null;
         }
         if (session.draft().locations().isEmpty()) {
             return "Pick at least one location.";
         }
-        if (session.state() == State.ONBOARDING_LOCATIONS) {
-            Session next = session.with(State.ONBOARDING_EXPERIENCE);
-            sessions.save(user.id(), next);
-            api.editMessageText(chatId, messageId,
-                    done(Texts.stepLocations(), Texts.locations(locations(next.draft()))), null);
-            api.sendMessage(chatId, Texts.stepExperience(), Keyboards.experience(), cards.url(Card.EXPERIENCE));
+        if (setup) {
+            moveTo(user, chatId, messageId, session.with(State.ONBOARDING_EXPERIENCE));
             return null;
         }
         Profile p = current(user);
@@ -194,10 +250,7 @@ class ProfileFlows {
         }
         double years = choice.get().years();
         if (session.state() == State.ONBOARDING_EXPERIENCE) {
-            Session next = new Session(State.ONBOARDING_INTERNSHIPS, session.draft().withYears(years));
-            sessions.save(user.id(), next);
-            api.editMessageText(chatId, messageId, done(Texts.stepExperience(), choice.get().label()), null);
-            api.sendMessage(chatId, Texts.stepInternships(), Keyboards.internships(), cards.url(Card.INTERNSHIPS));
+            moveTo(user, chatId, messageId, new Session(State.ONBOARDING_INTERNSHIPS, session.draft().withYears(years)));
             return null;
         }
         String toast = profileChange(user, chatId, messageId, p -> profiles.saveAnswers(user.id(), p.roles(),
@@ -213,9 +266,7 @@ class ProfileFlows {
             Draft d = session.draft().withInternships(include);
             // Save the answers now, so the resume step has a profile to add skills to.
             profiles.saveAnswers(user.id(), roles(d), locations(d), d.years() == null ? 0 : d.years(), include);
-            sessions.save(user.id(), new Session(State.ONBOARDING_RESUME, d));
-            api.editMessageText(chatId, messageId, done(Texts.stepInternships(), include ? "Yes" : "No"), null);
-            api.sendMessage(chatId, Texts.stepResume(), Keyboards.skipResume(), cards.url(Card.RESUME));
+            moveTo(user, chatId, messageId, new Session(State.ONBOARDING_RESUME, d));
             return null;
         }
         String toast = profileChange(user, chatId, messageId, p -> profiles.saveAnswers(user.id(), p.roles(),
@@ -228,9 +279,7 @@ class ProfileFlows {
 
     private String skipResumeTapped(User user, Session session, long chatId, long messageId) {
         if (session.state() == State.ONBOARDING_RESUME) {
-            // Shrinks to one line like the other answered steps, so the all-set card isn't stacked under this one.
-            api.editMessageText(chatId, messageId, done(Texts.stepResume(), "Skipped"), null);
-            finish(user, chatId);
+            allSet(user, chatId, messageId); // the setup message itself becomes "You're all set"
             return null;
         }
         if (session.state() == State.AWAITING_RESUME) {
@@ -255,13 +304,13 @@ class ProfileFlows {
         switch (item) {
             case "roles" -> {
                 List<String> codes = p.roles().stream().map(Labels::code).toList();
-                sessions.save(user.id(), new Session(State.EDIT_ROLES, new Draft(codes, List.of(), null, null)));
+                sessions.save(user.id(), new Session(State.EDIT_ROLES, new Draft(codes, List.of(), null, null, null)));
                 api.editMessageText(chatId, messageId, Texts.editRoles(), Keyboards.roles(p.roles()), cards.url(Card.PREFS));
             }
             case "locs" -> {
                 List<LocationChoice> current = ProfileService.locations(p);
                 List<String> codes = current.stream().map(LocationChoice::code).toList();
-                sessions.save(user.id(), new Session(State.EDIT_LOCATIONS, new Draft(List.of(), codes, null, null)));
+                sessions.save(user.id(), new Session(State.EDIT_LOCATIONS, new Draft(List.of(), codes, null, null, null)));
                 api.editMessageText(chatId, messageId, Texts.editLocations(), Keyboards.locations(current), cards.url(Card.PREFS));
             }
             case "exp" -> api.editMessageText(chatId, messageId, Texts.editExperience(), Keyboards.experience(), cards.url(Card.PREFS));
@@ -288,12 +337,55 @@ class ProfileFlows {
 
     // ----------------------------------------------------------------------------------------- finish
 
-    /** Last step: alerts on, summary sent, then Block 4's "recent matches". */
-    void finish(User user, long chatId) {
+    /**
+     * Setup finished with a resume (sent while {@code setup} was at step 5). The setup message keeps its step
+     * header without the buttons, which would only be out of date now, and "all set" follows below the result.
+     */
+    void finish(User user, long chatId, Session setup) {
+        Long setupMessage = setup.draft().messageId();
+        if (setupMessage != null) {
+            try {
+                api.editMessageText(chatId, setupMessage, done(Texts.stepResume(), "Sent"), null);
+            } catch (TelegramException e) {
+                log.debug("Could not tidy the setup message: {}", e.getMessage()); // cosmetic; carry on
+            }
+        }
+        allSet(user, chatId, null);
+    }
+
+    /**
+     * Alerts on. The all-set message (an edit of {@code messageId}, or a new message if null) goes out first, then
+     * the open jobs that already match are sent, then the message says how many are coming, so none of those
+     * alerts can arrive above it.
+     */
+    private void allSet(User user, long chatId, Long messageId) {
         users.activate(user.id(), clock.instant());
         sessions.save(user.id(), Session.idle());
-        profiles.find(user.id()).ifPresent(p -> api.sendMessage(chatId, Texts.alertsOn(p), null, cards.url(Card.ALL_SET)));
-        sendRecentMatches(user);
+        Optional<Profile> profile = profiles.find(user.id());
+        if (profile.isEmpty()) {
+            return; // can't happen: the answers are saved at step 4
+        }
+        String card = cards.url(Card.ALL_SET);
+        Long shown = null;
+        if (messageId != null) {
+            try {
+                api.editMessageText(chatId, messageId, Texts.alertsOn(profile.get()), null, card);
+                shown = messageId;
+            } catch (TelegramException e) {
+                log.debug("Could not edit the setup message, sending all-set instead: {}", e.getMessage());
+            }
+        }
+        if (shown == null) {
+            shown = api.sendMessage(chatId, Texts.alertsOn(profile.get()), null, card).messageId();
+        }
+        int open = sendRecentMatches(user);
+        if (open >= 0) {
+            try {
+                api.editMessageText(chatId, shown, Texts.alertsOn(profile.get(), open), null, card);
+            } catch (TelegramException e) {
+                log.debug("Could not add the open-match count: {}", e.getMessage()); // cosmetic; carry on
+            }
+        }
     }
 
     private Profile current(User user) {

@@ -20,6 +20,12 @@ for it. See [CONTRIBUTING.md](CONTRIBUTING.md#versions-and-the-changelog).
   ([#41](https://github.com/yuvrajtiwary-bitmesraece/earlybird/issues/41)).
 
 ### Changed
+- Setup happens in one message ([#45](https://github.com/yuvrajtiwary-bitmesraece/earlybird/issues/45)):
+  - `/start` sends a welcome card with a single "Set up my alerts" button;
+  - each step then replaces the last in place, with its card and progress bar, the answers so far and « Back from step 2;
+  - skipping the resume turns the message into "all set", which now says whether open jobs that already match are
+    on their way;
+  - "Reading your resume…" turns into the result.
 - The welcome message says "hundreds of tech companies" instead of a count that had gone out of date.
 
 ### Fixed

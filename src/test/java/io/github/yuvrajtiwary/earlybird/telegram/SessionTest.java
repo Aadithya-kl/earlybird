@@ -20,9 +20,23 @@ class SessionTest {
     @Test
     void theDraftSurvivesAJsonRoundTrip() {
         var mapper = JsonMapper.builder().build();
-        Draft d = Draft.empty().toggleRole("backend").toggleLocation("pune").withYears(1.5).withInternships(true);
+        Draft d = Draft.empty().toggleRole("backend").toggleLocation("pune").withYears(1.5).withInternships(true)
+                .withMessageId(512);
 
         assertThat(mapper.readValue(mapper.writeValueAsString(d), Draft.class)).isEqualTo(d);
+        assertThat(d.toggleRole("mobile").withYears(0.5).messageId()).isEqualTo(512L); // kept through every step
+    }
+
+    /** Issue #45: a session saved mid-setup before the message id existed still loads after the deploy. */
+    @Test
+    void aDraftSavedBeforeTheSetupMessageIdStillLoads() {
+        var mapper = JsonMapper.builder().build();
+
+        Draft old = mapper.readValue("{\"roles\":[\"backend\"],\"locations\":[\"blr\"],\"years\":0.0,\"internships\":true}",
+                Draft.class);
+
+        assertThat(old.roles()).containsExactly("backend");
+        assertThat(old.messageId()).isNull();
     }
 
     @Test
