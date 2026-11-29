@@ -106,10 +106,13 @@ jobs:
             echo "Open the pull request: $url" >> "$GITHUB_STEP_SUMMARY"
           fi
 
+      # With the discovered list too, so a failure after the long discovery step doesn't lose its result (issue #31).
       - name: Keep the report
         if: always()
         uses: actions/upload-artifact@v7
         with:
           name: discovery-report
-          path: reports/discovery/
+          path: |
+            reports/discovery/
+            src/main/resources/boards/discovered-boards.csv
           if-no-files-found: ignore
