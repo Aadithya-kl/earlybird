@@ -69,6 +69,7 @@ If a setting is missing or wrong, startup stops with a list of every problem, ea
 
 ## The Telegram bot
 
+- **Before Start:** the bot has a profile photo (the sunrise mark), a short description for its profile page and shared links, and a description in an empty chat. The two descriptions live in `Texts` and are published at startup with the command menu, only when they've changed. The photo and the empty-chat picture are drawn by `scripts/cards/OnboardingCards.java` into `docs/brand/` and applied once ([how](scripts/cards/README.md#the-bots-profile)).
 - **Onboarding:** `/start` walks through roles, locations, experience, internships and an optional resume PDF, then turns alerts on. Progress is stored in `bot_sessions`, so a restart mid-way loses nothing.
 - **Commands:** `/jobs` (your top 5 open matches right now, with direct links), `/prefs`, `/skills` (`add Kafka, Docker` / `remove PHP`), `/upload`, `/pause`, `/unpause`, `/stats`, `/delete`, `/help`, `/cancel`. The admin chat also has `/admin` and `/admin_tick`.
 - **Resumes:** the PDF is read in memory (first 5 pages). Emails, phone numbers, links, addresses and the name line are removed, and only then is the text sent to Gemini, which extracts skills, years of full-time experience, graduation year and suggested roles. Only those facts and the file's SHA-256 are kept; the file and its text are not. The consent text is shown before every upload.
@@ -242,6 +243,7 @@ src/main/resources/templates/      Thymeleaf pages; static/style.css
 src/test/resources/fixtures/       real API responses used by the parser tests
 scripts/KafkaPemsToEnv.java        Aiven's certificate files → .env
 scripts/logos/, scripts/cards/     render the alert logo cards and the bot's header cards
+docs/brand/                        the bot's profile photo and empty-chat picture
 .github/                           CI, deploy and release workflows, issue and PR templates, Dependabot
 ```
 

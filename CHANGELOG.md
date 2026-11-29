@@ -14,6 +14,14 @@ for it. See [CONTRIBUTING.md](CONTRIBUTING.md#versions-and-the-changelog).
 
 ## [Unreleased]
 
+### Added
+- The bot has a profile photo, a short description for its profile page and shared links, and a description in an
+  empty chat, so it no longer looks blank before Start
+  ([#41](https://github.com/yuvrajtiwary-bitmesraece/earlybird/issues/41)).
+
+### Changed
+- The welcome message says "hundreds of tech companies" instead of a count that had gone out of date.
+
 ### Fixed
 - Locations such as "Indianapolis, IN" and "Indiana, United States" no longer count as India, so nightly catch-up
   doesn't spend Gemini calls on them and they don't make a board's checks more frequent
