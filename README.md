@@ -85,9 +85,18 @@ If a setting is missing or wrong, startup stops with a list of every problem, ea
 | Keka | `{company}.keka.com/careers/api/jobs/default/active` | `publishedOn` (a placeholder `0001-01-01` means unknown) | Descriptions and an experience band included; no ETag, so checked every 10 minutes |
 
 - **Seed list:** [`seed-boards.csv`](src/main/resources/boards/seed-boards.csv) has 342 companies that currently list jobs in India or remote jobs open to India. The first 130 were found by trying ~740 candidate companies on all three platforms, then checking each board's identity and job locations. The other 132 were added in issue #12, after production showed most new postings from the first 130 were outside India. They came from job-board searches by Indian city and role, and each has at least 3 open India jobs. Another 80 on Keka were added in issue #16. They were found among 718 probed subdomains, and each has at least 2 open India software jobs and a posting in the last 90 days. Each row is `source,token,domain,company`; the domain is the company's website, used for its logo. It is loaded at startup (insert-if-absent; a changed domain is updated on existing boards).
+- **Board discovery** (issue #28) finds more companies every month:
+  - [`discover.yml`](.github/workflows/discover.yml) runs `java -jar earlybird.jar --discover-boards`. It harvests Greenhouse, Ashby, Lever and Keka board tokens from the newest [Common Crawl](https://commoncrawl.org) URL indexes, then checks every board not yet watched with the poller's own parsers.
+  - A board is kept if it lists at least one open tech job in India and at most 1,000 jobs in all.
+  - Its name and website come from the platform's public pages. Ashby demo boards and boards that opt out of indexing are skipped.
+  - Keepers go into [`discovered-boards.csv`](src/main/resources/boards/discovered-boards.csv), with a logo card each, and the workflow proposes them in a pull request.
+  - The app loads that file like the seed list. A tick takes on at most 20 never-checked boards, so a big batch spreads over a few hours.
+  - To keep a company out for good, add `source,token` to [`discovery-ignore.csv`](src/main/resources/boards/discovery-ignore.csv).
+  - Measured on 2026-11-29: the last three indexes hold 10,144 tokens, and about 600 of them are companies with India tech jobs that weren't watched yet.
 - **Check the list** (no database or web server needed):
   ```bash
   java -jar target/earlybird.jar --validate-boards     # writes reports/board-validation.csv
+  java -jar target/earlybird.jar --discover-boards     # updates discovered-boards.csv, writes reports/discovery/
   ```
 - **The first check of a board is a baseline:** jobs already on the board are stored (so closures can be detected) but not alerted. Only those the platform says were published in the last 48 hours go on to tagging.
 - **Unchanged boards cost almost nothing:** each board's ETag is sent back as `If-None-Match`, and an unchanged board answers `304 Not Modified` with no body.

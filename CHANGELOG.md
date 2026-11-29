@@ -14,6 +14,17 @@ for it. See [CONTRIBUTING.md](CONTRIBUTING.md#versions-and-the-changelog).
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-11-29
+
+### Added
+- Board discovery ([#28](https://github.com/yuvrajtiwary-bitmesraece/earlybird/issues/28)):
+  - `--discover-boards` finds companies with open tech jobs in India in the Common Crawl URL index and checks them against the platforms' public APIs;
+  - a monthly workflow proposes them, with logo cards, in a pull request;
+  - the app loads `discovered-boards.csv` next to the seed list.
+
+### Changed
+- A tick takes on at most 20 boards that were never checked, so hundreds of new boards spread over a few hours instead of flooding one tick.
+
 ## [1.1.0] - 2026-11-29
 
 ### Added
@@ -67,6 +78,7 @@ The first production release, live since 27 November 2026 on Render.
 - Render no longer restarts the app while the database pool is busy
   ([#8](https://github.com/yuvrajtiwary-bitmesraece/earlybird/issues/8)).
 
-[Unreleased]: https://github.com/yuvrajtiwary-bitmesraece/earlybird/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/yuvrajtiwary-bitmesraece/earlybird/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/yuvrajtiwary-bitmesraece/earlybird/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/yuvrajtiwary-bitmesraece/earlybird/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/yuvrajtiwary-bitmesraece/earlybird/releases/tag/v1.0.0
