@@ -255,13 +255,13 @@ class ProfileFlows {
         switch (item) {
             case "roles" -> {
                 List<String> codes = p.roles().stream().map(Labels::code).toList();
-                sessions.save(user.id(), new Session(State.EDIT_ROLES, new Draft(codes, List.of(), null, null)));
+                sessions.save(user.id(), new Session(State.EDIT_ROLES, new Draft(codes, List.of(), null, null, null)));
                 api.editMessageText(chatId, messageId, Texts.editRoles(), Keyboards.roles(p.roles()), cards.url(Card.PREFS));
             }
             case "locs" -> {
                 List<LocationChoice> current = ProfileService.locations(p);
                 List<String> codes = current.stream().map(LocationChoice::code).toList();
-                sessions.save(user.id(), new Session(State.EDIT_LOCATIONS, new Draft(List.of(), codes, null, null)));
+                sessions.save(user.id(), new Session(State.EDIT_LOCATIONS, new Draft(List.of(), codes, null, null, null)));
                 api.editMessageText(chatId, messageId, Texts.editLocations(), Keyboards.locations(current), cards.url(Card.PREFS));
             }
             case "exp" -> api.editMessageText(chatId, messageId, Texts.editExperience(), Keyboards.experience(), cards.url(Card.PREFS));
