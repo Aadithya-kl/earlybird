@@ -3,8 +3,11 @@ package io.github.yuvrajtiwary.earlybird.persistence;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.TreeMap;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
@@ -70,14 +73,72 @@ public class BoardRepository {
      * early counts as due: otherwise a tick at 10:03:00 would skip it and a 3-minute board would be checked every 6.
      */
     public List<Board> findDue(Instant now) {
+        return findDue(now, Integer.MAX_VALUE);
+    }
+
+    /** At most {@code limit} due boards, those waiting longest first, so one tick can't run away (issue #18). */
+    public List<Board> findDue(Instant now, int limit) {
         return jdbc.sql("""
                         select * from boards
                         where enabled and (next_check_at is null or next_check_at <= :soon)
-                        order by id
+                        order by next_check_at nulls first, id
+                        limit :limit
                         """)
                 .param("soon", Sql.ts(now.plusSeconds(30)))
+                .param("limit", limit)
                 .query(BoardRepository::map)
                 .list();
+    }
+
+    /** An enabled board, and whether it's hot: see {@link #heat}. */
+    public record Heat(long id, Source source, int checkIntervalS, boolean hot) {}
+
+    /**
+     * Every enabled board, marked hot if it has a live (non-baseline) posting first seen since {@code hotSince}
+     * whose location matches {@code hotLocation}, a Postgres regex matched case-insensitively (issue #18).
+     */
+    public List<Heat> heat(Instant hotSince, String hotLocation) {
+        return jdbc.sql("""
+                        select b.id, b.source, b.check_interval_s, h.board_id is not null as hot
+                        from boards b
+                        left join (select distinct board_id from postings
+                                   where not baseline and first_seen_at >= :since and location_raw ~* :location) h
+                               on h.board_id = b.id
+                        where b.enabled
+                        order by b.id
+                        """)
+                .param("since", Sql.ts(hotSince))
+                .param("location", hotLocation)
+                .query((rs, row) -> new Heat(rs.getLong("id"), Sql.enumOf(Source.class, rs.getString("source")),
+                        rs.getInt("check_interval_s"), rs.getBoolean("hot")))
+                .list();
+    }
+
+    /**
+     * Stores new check intervals (issue #18) and returns how many boards changed. When a board's interval gets
+     * shorter and it isn't failing, its next check moves forward to its last check plus the new interval, so a
+     * board that just turned hot doesn't wait out its old, longer interval. A failing board keeps its backoff.
+     */
+    public int setIntervals(Map<Long, Integer> intervals, Instant now) {
+        Map<Integer, List<Long>> byInterval = new TreeMap<>();
+        intervals.forEach((id, interval) -> byInterval.computeIfAbsent(interval, i -> new ArrayList<>()).add(id));
+        int changed = 0;
+        for (Map.Entry<Integer, List<Long>> group : byInterval.entrySet()) {
+            changed += jdbc.sql("""
+                            update boards set check_interval_s = :interval,
+                                next_check_at = case
+                                    when :interval < check_interval_s and consecutive_failures = 0
+                                    then least(next_check_at,
+                                               coalesce(last_checked_at, :now) + make_interval(secs => :interval))
+                                    else next_check_at end
+                            where id in (:ids) and check_interval_s <> :interval
+                            """)
+                    .param("interval", group.getKey())
+                    .param("now", Sql.ts(now))
+                    .param("ids", group.getValue())
+                    .update();
+        }
+        return changed;
     }
 
     public List<Board> findDisabled() {

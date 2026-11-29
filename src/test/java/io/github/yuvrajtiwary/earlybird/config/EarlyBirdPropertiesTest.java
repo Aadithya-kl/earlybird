@@ -139,7 +139,9 @@ class EarlyBirdPropertiesTest {
                 arguments("min score above 100", new String[] {"earlybird.alerts.default-min-score=101"},
                         "ALERT_DEFAULT_MIN_SCORE"),
                 arguments("daily cap of zero", new String[] {"earlybird.alerts.default-daily-cap=0"},
-                        "ALERT_DEFAULT_DAILY_CAP"));
+                        "ALERT_DEFAULT_DAILY_CAP"),
+                arguments("check budget below one a minute", new String[] {"earlybird.scheduler.checks-per-hour=10"},
+                        "POLLER_CHECKS_PER_HOUR"));
     }
 
     @ParameterizedTest(name = "{0}")
@@ -189,7 +191,8 @@ class EarlyBirdPropertiesTest {
                         "TELEGRAM_BOT_USERNAME=SomeBot",
                         "ADMIN_TELEGRAM_CHAT_ID=5546805864",
                         "GEMINI_MAX_CALLS_PER_DAY=123",
-                        "ALERT_DEFAULT_DAILY_CAP=7")
+                        "ALERT_DEFAULT_DAILY_CAP=7",
+                        "POLLER_CHECKS_PER_HOUR=2500")
                 .run(ctx -> {
                     assertThat(ctx).hasNotFailed();
                     EarlyBirdProperties p = ctx.getBean(EarlyBirdProperties.class);
@@ -200,7 +203,9 @@ class EarlyBirdPropertiesTest {
                     assertThat(p.telegram().adminChatId()).isEqualTo(5546805864L);
                     assertThat(p.gemini().maxCallsPerDay()).isEqualTo(123);
                     assertThat(p.alerts().defaultDailyCap()).isEqualTo(7);
+                    assertThat(p.scheduler().checksPerHour()).isEqualTo(2500);
                     // Defaults for everything not set
+                    assertThat(p.scheduler().adaptive()).as("issue #18: on unless turned off").isTrue();
                     assertThat(p.events().bus()).isEqualTo(EventBusType.MEMORY);
                     assertThat(p.events().topicPrefix()).isEqualTo("eb.");
                     assertThat(p.events().retryBackoff()).containsExactly(

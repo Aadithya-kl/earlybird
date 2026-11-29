@@ -8,6 +8,9 @@ earlybird:
   roles: web,bot,poller,enricher,matcher,notifier,scheduler
   scheduler:
     mode: external
+    # Every board keeps its source's interval, so ticks in one test don't reschedule another test's boards.
+    # CheckPlannerTest and RepositoriesIT cover adaptive scheduling (issue #18).
+    adaptive: false
     qstash-current-signing-key: sig_test_current_0123456789abcdef
     qstash-next-signing-key: sig_test_next_0123456789abcdef
   db-schema: earlybird
