@@ -113,7 +113,8 @@ public class FallbackTagger {
         return Math.min(30.0, Double.parseDouble(number));
     }
 
-    static RoleCategory role(String title) {
+    /** The role a job title names, or {@code OTHER} for non-tech titles. Board discovery uses it too (issue #28). */
+    public static RoleCategory role(String title) {
         for (Map.Entry<RoleCategory, Pattern> rule : ROLE_RULES.entrySet()) {
             if (rule.getValue().matcher(title).find()) {
                 return rule.getKey();

@@ -25,9 +25,20 @@ public final class SeedBoards {
     private static final String HEADER = "source,token,domain,company";
     private static final Pattern TOKEN = Pattern.compile("[A-Za-z0-9][A-Za-z0-9._-]{0,99}");
     /** Same rule as the check constraint on boards.domain (V6). */
-    static final Pattern DOMAIN = Pattern.compile("[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+");
+    public static final Pattern DOMAIN = Pattern.compile("[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+");
 
     private SeedBoards() {}
+
+    /** The file's header line. */
+    public static String header() {
+        return HEADER;
+    }
+
+    /** One board as a line of the file, the inverse of {@link #parse}. */
+    public static String line(SeedBoard board) {
+        return board.source().name().toLowerCase(Locale.ROOT) + "," + board.token() + ","
+                + (board.domain() == null ? "" : board.domain()) + "," + board.company();
+    }
 
     public static List<SeedBoard> parse(Reader reader) throws IOException {
         List<SeedBoard> boards = new ArrayList<>();
