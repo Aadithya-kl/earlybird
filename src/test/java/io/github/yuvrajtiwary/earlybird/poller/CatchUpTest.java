@@ -10,6 +10,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import io.github.yuvrajtiwary.earlybird.common.Cities;
 import io.github.yuvrajtiwary.earlybird.persistence.Board;
 import io.github.yuvrajtiwary.earlybird.persistence.BoardRepository;
 import io.github.yuvrajtiwary.earlybird.persistence.PostingRepository;
@@ -76,6 +77,22 @@ class CatchUpTest {
             assertThat(CatchUp.isIndian(no)).as(no).isFalse();
         }
         assertThat(CatchUp.isIndian(null)).isFalse();
+    }
+
+    /** Issue #33: every city the tagger and matcher know counts as India here too, by any spelling it has. */
+    @Test
+    void everyCityTheTaggerKnowsCountsAsIndia() {
+        assertThat(Cities.names()).isNotEmpty().allSatisfy(name -> {
+            assertThat(CatchUp.isIndian(name)).as(name).isTrue();
+            assertThat(CatchUp.isIndian(name.toUpperCase(java.util.Locale.ROOT) + ", India")).as(name).isTrue();
+        });
+        for (String yes : List.of("Lucknow, Uttar Pradesh", "Thane, Maharashtra", "Secunderabad", "Navi Mumbai",
+                "Greater Noida", "Visakhapatnam", "Surat", "Ghaziabad", "Faridabad", "Mohali, Punjab", "Bombay",
+                "Madras", "Calcutta")) {
+            assertThat(CatchUp.isIndian(yes)).as(yes).isTrue();
+        }
+        // Still whole words: Thanet is in England, not Thane.
+        assertThat(CatchUp.isIndian("Thanet, Kent")).isFalse();
     }
 
     @Test
