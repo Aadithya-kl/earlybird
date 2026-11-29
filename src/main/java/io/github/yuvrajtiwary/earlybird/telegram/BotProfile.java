@@ -8,8 +8,9 @@ import org.slf4j.LoggerFactory;
 /**
  * What people see before they press Start (issue #41): the "/" menu, the short description on the bot's profile and
  * under shared links, and the description in an empty chat. Published from {@link Texts} at startup, so the copy is
- * reviewed like code and the dev bot shows the same. The profile photo is set once with
- * {@code scripts/cards/set_bot_photo.py} instead, because every upload adds to the bot's photo history.
+ * reviewed like code and the dev bot shows the same. The profile photo is set with
+ * {@code scripts/cards/set_bot_photo.py} when it changes instead: re-uploading the same image on every start would
+ * only cost traffic.
  */
 final class BotProfile {
 
