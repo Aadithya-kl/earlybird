@@ -18,6 +18,9 @@ for it. See [CONTRIBUTING.md](CONTRIBUTING.md#versions-and-the-changelog).
 - Locations such as "Indianapolis, IN" and "Indiana, United States" no longer count as India, so nightly catch-up
   doesn't spend Gemini calls on them and they don't make a board's checks more frequent
   ([#24](https://github.com/yuvrajtiwary-bitmesraece/earlybird/issues/24)).
+- Jobs in Indian cities the tagger already knew, such as Lucknow, Thane and Secunderabad (and Bombay, Madras and
+  Calcutta), now count as India for nightly catch-up, hot boards and board discovery too. Both use one list of names
+  ([#33](https://github.com/yuvrajtiwary-bitmesraece/earlybird/issues/33)).
 
 ## [1.2.0] - 2026-11-29
 
