@@ -159,4 +159,26 @@ class TelegramApiTest {
         assertThat(api.downloadFile(filePath, 10)).containsExactly(1, 2, 3, 4);
         assertThatThrownBy(() -> api.downloadFile(filePath, 3)).isInstanceOf(TelegramException.class);
     }
+
+    /** Issue #41: the descriptions people see before they press Start. */
+    @Test
+    void readsAndSetsTheBotsDescriptions() {
+        wm.stubFor(post(urlEqualTo(path("getMyDescription"))).willReturn(okJson(
+                "{\"ok\": true, \"result\": {\"description\": \"Old text\"}}")));
+        wm.stubFor(post(urlEqualTo(path("getMyShortDescription"))).willReturn(okJson(
+                "{\"ok\": true, \"result\": {\"short_description\": \"\"}}")));
+        wm.stubFor(post(urlEqualTo(path("setMyDescription"))).willReturn(okJson("{\"ok\": true, \"result\": true}")));
+        wm.stubFor(post(urlEqualTo(path("setMyShortDescription")))
+                .willReturn(okJson("{\"ok\": true, \"result\": true}")));
+
+        assertThat(api.getMyDescription()).isEqualTo("Old text");
+        assertThat(api.getMyShortDescription()).isEmpty();
+        api.setMyDescription("New text\n\n• one");
+        api.setMyShortDescription("New line");
+
+        wm.verify(postRequestedFor(urlEqualTo(path("setMyDescription")))
+                .withRequestBody(matchingJsonPath("$.description", equalTo("New text\n\n• one"))));
+        wm.verify(postRequestedFor(urlEqualTo(path("setMyShortDescription")))
+                .withRequestBody(matchingJsonPath("$.short_description", equalTo("New line"))));
+    }
 }

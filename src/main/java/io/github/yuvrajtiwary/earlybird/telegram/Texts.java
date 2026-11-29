@@ -33,13 +33,36 @@ final class Texts {
 
     private Texts() {}
 
+    // ------------------------------------------------------------------------------------ before Start
+
+    /** The line on the bot's profile page and under shared links: plain text, at most 120 characters. */
+    static String botShortDescription() {
+        return "New tech jobs in India, sent within minutes of going live and matched to your skills. "
+                + "Free, no spam.";
+    }
+
+    /** The text in an empty chat with the bot, above Start: plain text, at most 512 characters. */
+    static String botDescription() {
+        return """
+                EarlyBird watches the careers pages of hundreds of tech companies and messages you within minutes \
+                when a job that fits you goes live, in India or remote.
+
+                • Matched to your roles, cities, experience and skills
+                • Your match score, and the skills you're missing
+                • Strong matches at once, the rest in an 8 PM digest
+                • Reads skills from your resume, never keeps the file
+
+                Free, and you can erase everything about you at any time.
+                Tap Start: setup takes about a minute.""";
+    }
+
     // ------------------------------------------------------------------------------------ onboarding
 
     static String welcome(String firstName) {
         String name = firstName == null || firstName.isBlank() ? "" : ", " + escape(firstName);
         return "<b>Welcome to EarlyBird" + name + "</b>\n\n"
-                + "I watch the careers pages of over 250 companies and message you within minutes when a job that fits "
-                + "you goes live, with your match score and the skills you're missing.\n\n"
+                + "I watch the careers pages of hundreds of tech companies and message you within minutes when a job "
+                + "that fits you goes live, with your match score and the skills you're missing.\n\n"
                 + "<i>I keep only your Telegram name, your preferences and the skills from your resume, never the "
                 + "file. /delete erases everything, any time.</i>\n\n"
                 + "Setup takes about a minute.";

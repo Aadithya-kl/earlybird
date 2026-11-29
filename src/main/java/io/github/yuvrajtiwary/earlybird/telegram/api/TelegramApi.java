@@ -156,6 +156,30 @@ public class TelegramApi {
         call("setMyCommands", Map.of("commands", commands), JSON.constructType(Boolean.class));
     }
 
+    /** The text in an empty chat with the bot, above Start; "" if there is none. */
+    public String getMyDescription() {
+        BotDescription d = call("getMyDescription", Map.of(), JSON.constructType(BotDescription.class));
+        return d == null || d.description() == null ? "" : d.description();
+    }
+
+    /** Plain text, at most 512 characters. */
+    public void setMyDescription(String description) {
+        call("setMyDescription", Map.of("description", description), JSON.constructType(Boolean.class));
+    }
+
+    /** The line on the bot's profile page and under shared links; "" if there is none. */
+    public String getMyShortDescription() {
+        BotShortDescription d = call("getMyShortDescription", Map.of(),
+                JSON.constructType(BotShortDescription.class));
+        return d == null || d.shortDescription() == null ? "" : d.shortDescription();
+    }
+
+    /** Plain text, at most 120 characters. */
+    public void setMyShortDescription(String shortDescription) {
+        call("setMyShortDescription", Map.of("short_description", shortDescription),
+                JSON.constructType(Boolean.class));
+    }
+
     // ------------------------------------------------------------------------------------ files
 
     public TgFile getFile(String fileId) {
