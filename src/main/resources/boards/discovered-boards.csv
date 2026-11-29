@@ -2,3 +2,285 @@
 # by .github/workflows/discover.yml. Same format as seed-boards.csv. To stop watching a company,
 # delete its line here and add "source,token" to discovery-ignore.csv, or the next run adds it back.
 source,token,domain,company
+keka,20microns,20microns.com,20 Microns Limited
+greenhouse,2k,,2K
+ashby,3y-health,3yhealth.com,3Y Health
+greenhouse,66degrees,,66degrees
+keka,a1apps,,A1Apps
+greenhouse,abacus,abacustechnology.com,ABACUS
+greenhouse,abacusinsights,,Abacus Insights
+keka,ascpl,acheron-tech.com,Acheron Software Consultancy Pvt Ltd
+keka,acuitilabs,acuitilabs.com,Acuiti Labs
+ashby,adaption,adaptionlabs.ai,adaption
+greenhouse,addepar1,,Addepar
+keka,adscholars,,ADscholars
+keka,adsparkxmedia,,ADSPARKX MEDIA
+keka,aggne,aggne.com,Aggne Global IT Services
+keka,aidenai,aidenai.com,Aiden AI
+ashby,airbound,airbound.com,Airbound
+keka,aksharfoundation,,Akshar Foundation
+keka,algoshack,algoshack.com,AlgoShack
+ashby,allica-bank,allica.bank,Allica Bank
+ashby,allwyn-corp,allwyncorp.com,Allwyn Corp
+greenhouse,alphasense,,AlphaSense
+ashby,ambient.ai,ambient.ai,Ambient.ai
+keka,americanchase,americanchase.com,American Chase
+ashby,amperos,amperos.com,Amperos
+keka,amura,amuratech.com,Amura Marketing Technologies
+keka,analyticsvidhya,analyticsvidhya.com,Analytics Vidhya
+keka,anand,,Anand Systems India
+ashby,ande,ande.ai,Ande
+ashby,anyone-ai,anyoneai.com,Anyone AI
+greenhouse,armorcode,,ArmorCode Inc.
+keka,arthanergy,,ARTHA ENERGY PROJECTS PRIVATE LIMITED
+greenhouse,astspacemobile,ast-science.com,AST SpaceMobile
+keka,asteria,,Asteria Aerospace
+keka,netwayindia,,Astroyogi
+greenhouse,atariinc,,Atari
+keka,athenainfonomics,athenainfonomics.com,ATHENA INFONOMICS
+ashby,atob,atob.com,AtoB
+ashby,augrade,augrade.com,Augrade Inc
+keka,autonomize,,Autonomize
+greenhouse,aviatrix,aviatrix.com,Aviatrix
+ashby,avoca,avoca.ai,Avoca
+keka,awiros,awiros.com,Awiros
+greenhouse,axicorpfinancialservicesptyltd,,Axi
+keka,beyondkey,,Beyond Key
+keka,exploringinfinities,,Bhanzu
+ashby,blitzy,blitzy.com,Blitzy
+greenhouse,bloomreach,,Bloomreach
+greenhouse,britive,,Britive
+greenhouse,bugcrowd,,Bugcrowd
+keka,byld,byldgroup.com,BYLD GROUP
+ashby,cardboard,cardboard.ai,Cardboard, Inc
+keka,coozmoo,coozmoo.com,Career at Coozmoo Digital Solutions
+keka,auracloud,auracloud.com,Careers at Aura Cloud
+keka,casepoint,casepoint.com,Casepoint Private Limited
+greenhouse,catawiki,,Catawiki
+ashby,ciroos,ciroos.ai,Ciroos
+keka,clirnet,clirnet.com,Clirnet
+keka,cloudkaptan,,CloudKaptan
+greenhouse,codeandtheory,codeandtheory.com,Code and Theory
+ashby,coderabbit,coderabbit.ai,CodeRabbit
+greenhouse,cognite,,Cognite - AI for Industry
+ashby,cognition,cognition.ai,Cognition
+keka,conneqtiongroup,conneqtiongroup.com,Conneqtion Careers
+greenhouse,cclfg,cclfg.cclgroup.com,Connor, Clark & Lunn Financial Group Ltd.
+keka,convertcart,convertcart.com,ConvertCart
+ashby,coram-ai,coram.ai,Coram AI
+greenhouse,cordance,,Cordance
+keka,coronaremedies,coronaremedies.com,Corona Remedies
+greenhouse,coupang,coupang.jobs,Coupang
+greenhouse,coupanginternal,,Coupang Internal
+keka,coverself,,CoverSelf
+greenhouse,cowbellcyber,cowbell.insure,Cowbell Cyber Inc.
+greenhouse,crunchyroll,,Crunchyroll, LLC
+ashby,cube,cube.global,CUBE
+ashby,cyberhaven,cyberhaven.com,Cyberhaven
+keka,dashtech,,Dash Technologies INC
+keka,datafortune,,Datafortune
+greenhouse,acryldata,,DataHub
+keka,deccanaiauto,,Deccan AI Automation
+keka,deepdive,,DEEPDIVE INNOVATIONS
+ashby,demandbase,demandbase.com,Demandbase
+keka,denken,,Denken Solutions India Pvt Ltd
+greenhouse,dept,,DEPT®
+ashby,diagrid,diagrid.io,Diagrid
+greenhouse,digicert,digicert.com,DigiCert
+keka,discoverdollar,discoverdollar.com,Discover Dollar
+keka,dreamtime,dreamtimelearning.com,Dreamtime
+greenhouse,drivewealth,,DriveWealth
+greenhouse,dscout,,Dscout
+ashby,dualentry,dualentry.com,DualEntry
+keka,dyadtech,dyadtech.com,Dyad Tech
+keka,e2msolutions,,E2M SOLUTIONS PRIVATE LIMITED
+greenhouse,earnin,,EarnIn
+keka,elision,,Elision Technologies Pvt.Ltd
+keka,empyra,empyra.com,Empyra Software Solutions Pvt. Ltd
+greenhouse,enchargeai36,,EnCharge AI
+ashby,encord,encord.com,Encord
+greenhouse,endorlabs,,Endor Labs
+greenhouse,ensono,ensono.com,Ensono
+keka,entropik,,Entropik
+keka,enveu,enveu.com,Enveu
+keka,enzigma,enzigma.com,Enzigma
+keka,factentry,factentry.com,FACTENTRY
+greenhouse,fanaticscommerce,,Fanatics Commerce
+greenhouse,fourkites,,FourKites
+keka,afreespace,afreespace.com,Freespace
+ashby,g2,g2.com,G2
+greenhouse,galaxydigitalservices,,Galaxy
+keka,ginesysone,,Ginni Systems Ltd.
+ashby,glomo,glomopay.com,Glomopay
+keka,gocomet,,Gocomet
+greenhouse,godaddy,careers.godaddy,GoDaddy
+keka,godesi,godesi.in,GODESI MANDI
+keka,neuralgo,,GoML
+ashby,granica,granica.ai,Granica
+greenhouse,graphcore,,Graphcore
+ashby,gritt,gritt.ai,Gritt Robotics
+greenhouse,gruve,gruve.ai,Gruve
+ashby,grvt,grvt.io,GRVT TECHNOLOGIES
+greenhouse,guidepoint,,Guidepoint
+keka,hashout,,HASHOUT SOFTWARE TECHNOLOGIES
+keka,healthasyst,healthasyst.com,HealthAsyst
+greenhouse,hearcomin,,Hear.com IN
+lever,highstreetit,,Highstreet
+ashby,hinge-health,hingehealth.com,Hinge Health
+ashby,hirehangar,hirehangar.com,Hire Hangar
+keka,hsquare,hudle.in,HUDLE
+greenhouse,icapitalnetwork,,iCapital
+ashby,imagineart,imagine.art,ImagineArt
+keka,infinitelocus,infinitelocus.com,INFINITE LOCUS PRIVATE LIMITED
+keka,infiniteuptime,infinite-uptime.com,Infinite Uptime India Pvt. ltd.
+keka,inspiredge,,Inspiredge
+keka,inventyv,inventyv.com,INVENTYV SOFTWARE SERVICES
+keka,inxiteout,,Inxite-out
+greenhouse,a3c41b8b71eff8c4,,Ivanti
+greenhouse,jamf,jamf.com,Jamf
+lever,tryjeeves,,Jeeves
+ashby,josys,josys.com,Josys
+greenhouse,jumio,,Jumio
+lever,jumpcloud,,JumpCloud
+ashby,kandou-ai,kandou.ai,Kandou AI
+ashby,kantiv,kantiv.com,Kantiv (formerly Joist AI)
+keka,dataction,,keka
+keka,knolskape,,KNOLSKAPE
+greenhouse,knowbe4,,KnowBe4
+lever,kobie,,Kobie Marketing
+keka,kognivera,,Kognivera
+greenhouse,konovo,,Konovo
+keka,lydesign,lemonyellow.design,LEMON YELLOW LLP
+keka,lendenclub,lendenclub.com,LenDenClub
+keka,leptonsoftware,,Lepton Software
+ashby,level-ai,thelevel.ai,Level AI
+keka,liminal,,Liminal
+greenhouse,litmos,,Litmos
+ashby,litmus,litmus.io,Litmus
+keka,makunaiglobal,,Makunai Global
+greenhouse,mariadbplc,,MariaDB plc
+lever,matillion,,Matillion
+keka,maxiq,getmaxiq.com,MaxIQ
+ashby,menlosecurity,menlosecurity.com,Menlo Security
+greenhouse,agency,,Meridial
+keka,rnc,miko.ai,MIKO
+greenhouse,mitsogoinc,,Mitsogo Inc
+keka,moolya,,Moolya Software Testing
+keka,moschip,moschip.com,MosChip Technologies Limited
+keka,msclinical,mscr.cp3.techshu.in,MS Clinical Research Pvt Ltd
+ashby,neuralconcept,neuralconcept.com,Neural Concept
+keka,neuroniks,,neuroniks
+keka,neutrinos,,Neutrinos
+greenhouse,highmetric,newrocket.com,NewRocket
+ashby,nexus-cognitive,nx1.io,Nexus One
+ashby,nightfall-ai,nightfall.ai,Nightfall AI
+keka,nonstopio,,Nonstopio
+ashby,novo,novo.co,Novo
+keka,nuclei,gonuclei.com,Nuclei
+lever,omnidian,,Omnidian
+ashby,oneapp,onepay.com,OnePay
+keka,oneture,,Oneture Technologies
+ashby,ontic,ontic.co,Ontic
+ashby,openai,openai.com,OpenAI
+ashby,opengov,opengov.com,OpenGov
+ashby,oscilar,oscilar.com,Oscilar
+keka,outamation,,Outamation
+ashby,parspec,parspec.io,Parspec
+lever,pditechnologies,,PDI Technologies
+ashby,pear-vc,pear.vc,Pear VC
+greenhouse,justanswer,,Pearl
+lever,perforce,,Perforce
+greenhouse,pistontechnologies,,Piston Technologies
+ashby,plotlineso,plotline.so,Plotline
+ashby,pod-network,pod.network,pod.network
+ashby,poshmark,poshmark.com,Poshmark
+ashby,pramaana-labs,pramaanalabs.ai,Pramaana Labs
+keka,primetrace,,Primetrace Technologies
+keka,proclinkconsulting,,Proclink
+keka,prudentglobaltech,,PRUDENT GLOBALTECH SOLUTIONS - PIDC Hyd
+ashby,qlub,qlub.io,qlub
+greenhouse,quantiq,,Quantiq
+keka,quintessential,quinwithin.com,QUINTESSENTIAL INNOVATIONS
+keka,rforrabbit,,R for Rabbit
+keka,rapidcanvas,,RapidCanvas
+keka,rialtic,,Rialtic
+keka,ripiktechnologyprivatelimited,,RIPIKTECHNOLOGY
+ashby,riveron,riveron.com,Riveron
+ashby,rox-data-corp,rox.com,Rox Data Corp
+keka,saladdays,,Salad Days
+keka,saneforce,saneforce.com,SANeForce
+ashby,sardine,sardine.ai,Sardine
+keka,sarlaaviation,,SARLA AVIATION
+keka,satsure,,SatSure Analytics India
+keka,savaglobal,savaglobal.com,SAVA HEALTHCARE
+ashby,savvymoney,savvymoney.com,SavvyMoney
+keka,scimplify,scimplify.com,Scimplify
+keka,scrut,,Scrut Automation
+keka,seas,seamedu.com,SEAMLESS EDUCATION AND SERVICES PRIVATE LIMITED
+ashby,secfix,secfix.com,Secfix
+ashby,sentient,sentient.foundation,Sentient
+ashby,siftstack,siftstack.com,Sift Stack, Inc.
+keka,siliconsignals,,Silicon Signals
+keka,vyaparapp,vyaparapp.in,SIMPLY VYAPAR APPS PRIVATE LIMITED
+ashby,siteminder,siteminder.com,SiteMinder
+keka,sjinnovation,sjinnovation.com,SJ Innovation
+keka,skylarkdrones,,Skylark Drones
+ashby,skylo,skylo.tech,Skylo Technologies
+ashby,smallest,smallest.ai,Smallest
+keka,smartdocs,smartdocs.ai,SmartDocs
+keka,softmason,,Softmason Technologies Inc
+keka,softobiz,,Softobiz Technologies Pvt. Ltd.
+keka,solarsquare,,SolarSquare
+ashby,span,span.io,SPAN
+lever,spreetail,,Spreetail
+keka,suavis,suavisinc.com,Suavis Inc
+ashby,summation,summation.com,Summation
+keka,sunflowerlab,,Sunflower Lab
+keka,superdna,superdna3dlab.com,SuperDNA 3D Lab
+ashby,surveymonkey,surveymonkey.com,SurveyMonkey
+ashby,symmetry,getsymmetry.com,Symmetry AI
+keka,talakunchi,talakunchi.com,Talakunchi Networks
+keka,tcglobal,,TC Global
+keka,techdefencelabs,techdefencelabs.com,Techdefence Labs
+greenhouse,technologyadvice,technologyadvice.com,TechnologyAdvice
+keka,techsolengineers,,TECHSOL ENGINEERS
+ashby,techtorch,techtorch.io,Techtorch
+ashby,tilthq,tilt.com,Tilt Finance
+keka,toddle,toddleapp.com,Toddle
+keka,toprankers,,Toprankers
+keka,trenser,,Trenser
+greenhouse,triplelift,triplelift.com,TripleLift
+keka,tvarit,,TVARIT
+keka,ultahost,,UltaHost
+keka,uniathena,,UniAthena
+ashby,uptimeai,uptimeai.com,UptimeAI
+keka,vecmocon,,Vecmocon Technologies
+keka,vegapay,,Vegapay Technology Private Limited
+lever,velaura,,Velaura
+greenhouse,verantos,,Verantos
+greenhouse,verve,,Verve
+keka,vigoursoft,,VIGOURSOFT
+keka,getvisitapp,,Visit Health
+greenhouse,vmlenterprisesolutions,,VML/WPP Enterprise Solutions
+greenhouse,vonage,,Vonage
+keka,vtnetzwelt,,VT NETZWELT PRIVATE LIMITED
+keka,weaddo,weaddo.com,Weaddo
+ashby,weave,getweave.com,Weave
+keka,webito,webitoinfotech.com,Webito Infotech
+ashby,wisdom-ai,wisdom.ai,Wisdom AI
+keka,wohlig,,Wohlig
+greenhouse,workera,,Workera AI
+greenhouse,wppmedia,,WPP Media
+keka,nreach,xoxoday.com,Xoxoday
+keka,echelonera,yal.inc,YAL
+greenhouse,yipitdatajobs,,YipitData (Alternative)
+keka,zanskar,nubra.io,Zanskar
+keka,zeliot,zeliot.in,ZELIOT
+keka,evolve,,Zenskar
+keka,zenteiqai,zenteiq.ai,Zenteiq Aitech
+keka,zenwork,,Zenwork Digital India Private Limited
+keka,zippee,,Zippee
+greenhouse,zoominfo,zoominfo.com,ZoomInfo Technologies LLC
+keka,zono,,ZoTok
+keka,zupersoft,,Zuper
+greenhouse,zyngacareers,,Zynga
