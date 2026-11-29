@@ -1,8 +1,9 @@
 """Downloads a logo per domain into raw/: Wikidata's logo (as PNG, 1200 px wide) if known, else the site's largest
 PNG/JPEG app icon (apple-touch-icon, manifest icons, <link rel=icon sizes>). Prints what it got."""
-import json, re, struct, sys, time, urllib.parse, urllib.request
+import json, os, re, struct, sys, time, urllib.parse, urllib.request
 from html.parser import HTMLParser
 raw = sys.argv[2]
+os.makedirs(raw, exist_ok=True)  # a fresh runner has no raw/ yet (issue #38)
 UA_WM = "EarlyBirdLogoFinder/1.0 (+https://github.com/yuvrajtiwary-bitmesraece/earlybird)"
 UA_WEB = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130 Safari/537.36"
 def fetch(url, ua, limit=6_000_000):
