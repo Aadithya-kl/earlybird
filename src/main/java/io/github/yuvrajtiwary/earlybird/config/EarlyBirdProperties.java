@@ -129,13 +129,20 @@ public record EarlyBirdProperties(
         }
     }
 
+    /**
+     * @param adaptive      check quiet boards less often (spec 3.6, issue #18)
+     * @param checksPerHour the hourly board-check budget adaptive scheduling plans within: each check costs ~1.3 KB
+     *                      of Render's 5 GB/month outbound allowance, so 3,000/h is ~2.9 GB/month
+     */
     public record Scheduler(
-            SchedulerMode mode, String qstashCurrentSigningKey, String qstashNextSigningKey, boolean adaptive) {
+            SchedulerMode mode, String qstashCurrentSigningKey, String qstashNextSigningKey, boolean adaptive,
+            @DefaultValue("3000") int checksPerHour) {
 
         @Override
         public String toString() {
             return "Scheduler[mode=" + mode + ", qstashCurrentSigningKey=" + mask(qstashCurrentSigningKey)
-                    + ", qstashNextSigningKey=" + mask(qstashNextSigningKey) + ", adaptive=" + adaptive + "]";
+                    + ", qstashNextSigningKey=" + mask(qstashNextSigningKey) + ", adaptive=" + adaptive
+                    + ", checksPerHour=" + checksPerHour + "]";
         }
     }
 
@@ -290,6 +297,9 @@ public record EarlyBirdProperties(
         if (schedulerRole && scheduler.mode() == SchedulerMode.EXTERNAL
                 && (blank(scheduler.qstashCurrentSigningKey()) || blank(scheduler.qstashNextSigningKey()))) {
             p.add("QSTASH_CURRENT_SIGNING_KEY and QSTASH_NEXT_SIGNING_KEY are required when SCHEDULER_MODE=external");
+        }
+        if (scheduler.checksPerHour() < 60 || scheduler.checksPerHour() > 100_000) {
+            p.add("POLLER_CHECKS_PER_HOUR must be between 60 and 100000");
         }
 
         // Alerts
