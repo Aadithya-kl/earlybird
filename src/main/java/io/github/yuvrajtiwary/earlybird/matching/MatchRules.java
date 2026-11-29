@@ -143,27 +143,32 @@ public final class MatchRules {
     }
 
     /**
-     * Fails for senior / staff+ roles or if the job asks for 2+ years more than the user has. Passes if it is
-     * fresher-friendly, asks for at most 1 year more, or states no years and isn't above junior.
+     * Fails for senior / staff+ roles. A stated minimum decides on its own: the job passes if it asks for at most
+     * 1 year more than the user has, even if it is also tagged fresher-friendly (issue #50: such a tag must not let
+     * a "2-3 years" posting reach a fresher). With no years stated, it passes if fresher-friendly or not above
+     * junior.
      *
-     * @return 1.0 (fresher-friendly or within the user's years), 0.7 (unstated, or one year more), or null
+     * @return 1.0 (within the user's years, or fresher-friendly with none stated), 0.7 (one year more, or nothing
+     *         stated), or null
      */
     static Double experienceFit(PostingTags job, double userYears) {
         if (job.seniority() == Seniority.SENIOR || job.seniority() == Seniority.STAFF_PLUS) {
             return null;
         }
         Double min = job.minYears();
-        if (min != null && min >= userYears + 2) {
-            return null;
+        if (min != null) {
+            if (min > userYears + 1) {
+                return null;
+            }
+            return min <= userYears ? 1.0 : 0.7;
         }
         boolean entryLevel = switch (job.seniority()) {
             case INTERN, NEW_GRAD, JUNIOR, UNKNOWN -> true;
             default -> false;
         };
-        boolean passes = job.fresherFriendly() || (min != null && min <= userYears + 1) || (min == null && entryLevel);
-        if (!passes) {
+        if (!job.fresherFriendly() && !entryLevel) {
             return null;
         }
-        return job.fresherFriendly() || (min != null && min <= userYears) ? 1.0 : 0.7;
+        return job.fresherFriendly() ? 1.0 : 0.7;
     }
 }
