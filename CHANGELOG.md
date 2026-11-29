@@ -35,6 +35,11 @@ for it. See [CONTRIBUTING.md](CONTRIBUTING.md#versions-and-the-changelog).
 - The welcome message says "hundreds of tech companies" instead of a count that had gone out of date.
 
 ### Fixed
+- Jobs asking for 2+ years no longer reach people with under a year
+  ([#50](https://github.com/yuvrajtiwary-bitmesraece/earlybird/issues/50)):
+  - a requirement stated late in a long posting reaches the tagger, and is read from the text if the model misses
+    it;
+  - a stated minimum now decides even when a posting is also tagged fresher-friendly.
 - Locations such as "Indianapolis, IN" and "Indiana, United States" no longer count as India, so nightly catch-up
   doesn't spend Gemini calls on them and they don't make a board's checks more frequent
   ([#24](https://github.com/yuvrajtiwary-bitmesraece/earlybird/issues/24)).
