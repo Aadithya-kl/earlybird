@@ -1,5 +1,5 @@
 """For each seed company, find its Wikidata item whose official website (P856) matches the domain, and its logo (P154)."""
-import csv, json, sys, time, urllib.parse, urllib.request
+import json, sys, time, urllib.parse, urllib.request
 UA = "EarlyBirdLogoFinder/1.0 (+https://github.com/yuvrajtiwary-bitmesraece/earlybird)"
 def get(url):
     for i in range(3):
@@ -12,7 +12,10 @@ def get(url):
 def host(u):
     h = urllib.parse.urlparse(u if "//" in u else "//" + u).hostname or ""
     return h.lower().removeprefix("www.")
-rows = [r for r in csv.reader(l for l in open(sys.argv[1], encoding="utf-8") if not l.startswith("#"))][1:]
+# The company is the last column and may contain commas ("Sift Stack, Inc."), so split at the first three
+# commas only, as SeedBoards.parse and LogoCards.java do (issue #31).
+lines = [l.rstrip("\r\n") for l in open(sys.argv[1], encoding="utf-8") if l.strip() and not l.startswith("#")]
+rows = [l.split(",", 3) for l in lines[1:]]
 out = {}
 for src, tok, dom, company in rows:
     names = [company, company.split(" (")[0]]
