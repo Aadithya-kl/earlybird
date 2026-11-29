@@ -76,22 +76,35 @@ public class TelegramApi {
         params.put("chat_id", chatId);
         params.put("text", truncate(html));
         params.put("parse_mode", "HTML");
-        params.put("link_preview_options", previewImageUrl == null
-                ? Map.of("is_disabled", true)
-                : Map.of("url", previewImageUrl, "prefer_large_media", true, "show_above_text", true));
+        params.put("link_preview_options", previewOptions(previewImageUrl));
         if (keyboard != null) {
             params.put("reply_markup", keyboard);
         }
         return send("sendMessage", params, JSON.constructType(Message.class));
     }
 
+    private static Map<String, Object> previewOptions(String previewImageUrl) {
+        return previewImageUrl == null
+                ? Map.of("is_disabled", true)
+                : Map.of("url", previewImageUrl, "prefer_large_media", true, "show_above_text", true);
+    }
+
     public void editMessageText(long chatId, long messageId, String html, InlineKeyboardMarkup keyboard) {
+        editMessageText(chatId, messageId, html, keyboard, null);
+    }
+
+    /**
+     * @param previewImageUrl kept (or put) above the text, as in {@link #sendMessage(long, String,
+     *                        InlineKeyboardMarkup, String)}; null removes any preview the message had
+     */
+    public void editMessageText(long chatId, long messageId, String html, InlineKeyboardMarkup keyboard,
+            String previewImageUrl) {
         Map<String, Object> params = new LinkedHashMap<>();
         params.put("chat_id", chatId);
         params.put("message_id", messageId);
         params.put("text", truncate(html));
         params.put("parse_mode", "HTML");
-        params.put("link_preview_options", Map.of("is_disabled", true));
+        params.put("link_preview_options", previewOptions(previewImageUrl));
         if (keyboard != null) {
             params.put("reply_markup", keyboard);
         }
