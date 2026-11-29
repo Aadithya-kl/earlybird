@@ -76,9 +76,18 @@ public class BoardRepository {
         return findDue(now, Integer.MAX_VALUE);
     }
 
-    /** At most {@code limit} due boards, those waiting longest first, so one tick can't run away (issue #18). */
+    /** At most {@code limit} due boards in all, those waiting longest first (issue #18). */
     public List<Board> findDue(Instant now, int limit) {
-        return findDue(now, limit, limit);
+        return jdbc.sql("""
+                        select * from boards
+                        where enabled and (next_check_at is null or next_check_at <= :soon)
+                        order by next_check_at nulls first, id
+                        limit :limit
+                        """)
+                .param("soon", Sql.ts(now.plusSeconds(30)))
+                .param("limit", limit)
+                .query(BoardRepository::map)
+                .list();
     }
 
     /**
