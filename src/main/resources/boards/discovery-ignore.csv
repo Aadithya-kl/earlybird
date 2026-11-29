@@ -1,0 +1,3 @@
+# Boards board discovery (issue #28) must never add, one "source,token" per line: a company that asked not to be
+# listed, a board that isn't really a company, or one that only posts jobs we can't match. Add a reason as a comment.
+source,token
