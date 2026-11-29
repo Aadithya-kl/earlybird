@@ -71,14 +71,15 @@ class ResumeUpload {
             api.sendMessage(chatId, "That file is over 5 MB. Please send a smaller PDF.", null);
             return;
         }
-        api.sendMessage(chatId, "📄 Reading your resume…", null);
+        // One message: this notice becomes the result, or the problem (issue #45).
+        Message reading = api.sendMessage(chatId, "📄 Reading your resume…", null);
 
         byte[] bytes;
         try {
             bytes = api.downloadFile(api.getFile(doc.fileId()).filePath(), MAX_BYTES);
         } catch (TelegramException e) {
             log.warn("Resume download failed for user {}: {}", user.id(), e.getMessage());
-            api.sendMessage(chatId, "I couldn't download that file from Telegram. Please send it again.", null);
+            reply(chatId, reading, "I couldn't download that file from Telegram. Please send it again.", null);
             return;
         }
         String sha256 = sha256(bytes);
@@ -88,19 +89,19 @@ class ResumeUpload {
         String card = session.state() == State.ONBOARDING_RESUME ? null : cards.url(Card.SKILLS);
         if (sha256.equals(profile.resumeSha256())) {
             // same file: no second Gemini call
-            api.sendMessage(chatId, Texts.sameResume(profile), null, card);
+            reply(chatId, reading, Texts.sameResume(profile), card);
         } else {
             ResumeFacts facts;
             try {
                 facts = analyzer.analyze(bytes);
             } catch (ResumeException e) {
                 log.info("Resume not read for user {}: {}", user.id(), e.reason());
-                api.sendMessage(chatId, Texts.resumeProblem(e.reason()), null);
+                reply(chatId, reading, Texts.resumeProblem(e.reason()), null);
                 return; // stay in this step: they can send another file or skip
             }
             profiles.applyResume(user.id(), facts, sha256);
             log.info("Resume read for user {}: {} skills", user.id(), facts.skills().size());
-            api.sendMessage(chatId, Texts.resumeRead(facts, profile.yearsExperience()), null, card);
+            reply(chatId, reading, Texts.resumeRead(facts, profile.yearsExperience()), card);
         }
 
         if (session.state() == State.ONBOARDING_RESUME) {
@@ -108,6 +109,16 @@ class ResumeUpload {
         } else {
             sessions.save(user.id(), Session.idle());
             flows.sendRecentMatches(user); // new skills can mean new matches
+        }
+    }
+
+    /** Turns the "Reading your resume…" notice into {@code html}; sends it new if that edit fails. */
+    private void reply(long chatId, Message reading, String html, String card) {
+        try {
+            api.editMessageText(chatId, reading.messageId(), html, null, card);
+        } catch (TelegramException e) {
+            log.debug("Could not edit the reading notice: {}", e.getMessage());
+            api.sendMessage(chatId, html, null, card);
         }
     }
 

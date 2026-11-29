@@ -107,8 +107,10 @@ class BotIT {
         assertThat(editsIn(telegramUserId))
                 .anySatisfy(e -> assertThat(e).contains("step 1 of 5", "\"is_disabled\":true").doesNotContain(cards));
         // The all-set card follows the resume result at once, so during setup the result has no card of its own.
-        assertThat(messagesTo(telegramUserId)).filteredOn(m -> m.contains("Resume read"))
-                .singleElement().satisfies(m -> assertThat(m).contains("\"is_disabled\":true"));
+        // Issue #45: the "Reading your resume…" notice turns into the result, so the result is an edit.
+        await().untilAsserted(() -> assertThat(editsIn(telegramUserId)).filteredOn(e -> e.contains("Resume read"))
+                .singleElement().satisfies(e -> assertThat(e).contains("\"is_disabled\":true")));
+        assertThat(messagesTo(telegramUserId)).noneMatch(m -> m.contains("Resume read"));
     }
 
     @Test
