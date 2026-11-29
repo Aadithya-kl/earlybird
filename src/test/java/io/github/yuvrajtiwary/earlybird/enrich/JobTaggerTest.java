@@ -108,6 +108,52 @@ class JobTaggerTest {
         assertThat(tagger.tag(List.of(a, b))).containsOnlyKeys(b.id());
     }
 
+    /** Issue #50: a requirement past the cut used to vanish, so a "2-3 years" job reached freshers. */
+    @Test
+    void aLongDescriptionKeepsTheExperienceItAsksForLaterOn() {
+        String intro = "Join a team that ships localisation tools to teams in forty countries. ".repeat(40);
+        String text = intro + "Requirements: 2-3 years of experience in software localization or a related field. "
+                + "A degree in computer science.";
+
+        String sent = JobTagger.forModel(text);
+
+        assertThat(text.indexOf("2-3 years")).isGreaterThan(JobTagger.MAX_DESCRIPTION); // past the old cut
+        assertThat(sent).hasSizeLessThanOrEqualTo(JobTagger.MAX_DESCRIPTION)
+                .contains("Experience asked for later in the posting: Requirements: 2-3 years of experience");
+        assertThat(JobTagger.forModel("Short and sweet.")).isEqualTo("Short and sweet.");
+        assertThat(JobTagger.forModel("word ".repeat(1000))).hasSizeLessThanOrEqualTo(JobTagger.MAX_DESCRIPTION)
+                .doesNotContain("Experience asked");
+    }
+
+    /** Issue #50: when the model finds no years but the posting states them, they're taken from the text. */
+    @Test
+    void yearsTheModelMissedAreTakenFromTheTextAndEndFresherFriendly() {
+        Posting late = posting("Associate Software Localization Engineer",
+                "Work with senior engineers. Requirements: 2-3 years of experience in software localization.");
+        Posting history = posting("Associate Engineer", "We have 20 years of experience serving clients. Freshers welcome.");
+        wm.stubFor(post(urlPathMatching(".*generateContent")).willReturn(okJson(geminiReturns("""
+                {"postings": [
+                  {"id": "p1", "role_category": "backend", "seniority": "junior", "min_years": null, "max_years": null,
+                   "fresher_friendly": true, "employment_type": "full_time", "work_mode": "onsite", "remote_scope": "unknown",
+                   "cities": [], "countries": [], "skills": [], "summary": "Localizes software."},
+                  {"id": "p2", "role_category": "backend", "seniority": "junior", "min_years": null, "max_years": null,
+                   "fresher_friendly": true, "employment_type": "full_time", "work_mode": "onsite", "remote_scope": "unknown",
+                   "cities": [], "countries": [], "skills": [], "summary": "Builds things."}
+                ]}"""))));
+
+        Map<UUID, PostingTags> tags = tagger.tag(List.of(late, history));
+
+        assertThat(tags.get(late.id())).satisfies(t -> {
+            assertThat(t.minYears()).isEqualTo(2.0);
+            assertThat(t.maxYears()).isEqualTo(3.0);
+            assertThat(t.fresherFriendly()).isFalse(); // asking for 2+ years isn't open to freshers
+        });
+        assertThat(tags.get(history.id())).satisfies(t -> { // a sentence about the company isn't a requirement
+            assertThat(t.minYears()).isNull();
+            assertThat(t.fresherFriendly()).isTrue();
+        });
+    }
+
     @Test
     void sendsShortIdsTrimmedDescriptionsAndTheVocabulary() {
         wm.stubFor(post(urlPathMatching(".*generateContent")).willReturn(okJson(geminiReturns("{\"postings\": []}"))));
