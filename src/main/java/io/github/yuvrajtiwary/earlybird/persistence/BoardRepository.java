@@ -76,7 +76,7 @@ public class BoardRepository {
         return findDue(now, Integer.MAX_VALUE);
     }
 
-    /** At most {@code limit} due boards, those waiting longest first, so one tick can't run away (issue #18). */
+    /** At most {@code limit} due boards in all, those waiting longest first (issue #18). */
     public List<Board> findDue(Instant now, int limit) {
         return jdbc.sql("""
                         select * from boards
@@ -86,6 +86,33 @@ public class BoardRepository {
                         """)
                 .param("soon", Sql.ts(now.plusSeconds(30)))
                 .param("limit", limit)
+                .query(BoardRepository::map)
+                .list();
+    }
+
+    /**
+     * Due boards: at most {@code limit} that have been checked before, plus at most {@code firstChecks} that never
+     * have (issue #28), each group longest-waiting first. A first check downloads every job with its description,
+     * so when discovery adds hundreds of boards at once they spread over many ticks, and boards already watched
+     * keep their places.
+     */
+    public List<Board> findDue(Instant now, int limit, int firstChecks) {
+        return jdbc.sql("""
+                        (select * from boards
+                         where enabled and last_success_at is not null
+                           and (next_check_at is null or next_check_at <= :soon)
+                         order by next_check_at nulls first, id
+                         limit :limit)
+                        union all
+                        (select * from boards
+                         where enabled and last_success_at is null
+                           and (next_check_at is null or next_check_at <= :soon)
+                         order by next_check_at nulls first, id
+                         limit :firstChecks)
+                        """)
+                .param("soon", Sql.ts(now.plusSeconds(30)))
+                .param("limit", limit)
+                .param("firstChecks", firstChecks)
                 .query(BoardRepository::map)
                 .list();
     }

@@ -75,4 +75,21 @@ class SeedBoardsTest {
         // Every seed company has a website, so every alert can carry its logo (issue #10).
         assertThat(boards).allSatisfy(b -> assertThat(b.domain()).as(b.company()).isNotNull());
     }
+
+    private static List<SeedBoard> load(String resource) throws Exception {
+        try (var reader = new InputStreamReader(
+                SeedBoardsTest.class.getResourceAsStream(resource), StandardCharsets.UTF_8)) {
+            return SeedBoards.parse(reader);
+        }
+    }
+
+    /** Issue #28: discovery's list loads like the seed list and never repeats a seed board. */
+    @Test
+    void theDiscoveredListIsValidAndSeparateFromTheSeedList() throws Exception {
+        java.util.Set<String> seeds = load("/boards/seed-boards.csv").stream()
+                .map(b -> b.source() + "/" + b.token().toLowerCase()).collect(Collectors.toSet());
+
+        assertThat(load("/boards/discovered-boards.csv"))
+                .noneMatch(b -> seeds.contains(b.source() + "/" + b.token().toLowerCase()));
+    }
 }

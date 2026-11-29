@@ -420,6 +420,23 @@ class RepositoriesIT {
         boards.setIntervals(Map.of(quiet.id(), 180), checked); // back to the default the other tests' ticks expect
     }
 
+    /** Issue #28: newly discovered boards take only a few places in a tick; boards already watched keep theirs. */
+    @Test
+    void aTickTakesOnlyAFewBoardsThatWereNeverChecked() {
+        Board watched = newBoard();
+        boards.recordNotModified(watched.id(), Instant.parse("2000-01-01T00:00:00Z"));
+        for (int i = 0; i < 3; i++) {
+            newBoard(); // never checked, so due at once
+        }
+
+        List<Board> due = boards.findDue(Instant.now(), 300, 2);
+
+        assertThat(due).extracting(Board::id).contains(watched.id());
+        assertThat(due).filteredOn(b -> b.lastSuccessAt() == null).hasSize(2);
+        assertThat(boards.findDue(Instant.now(), 300, 300)).filteredOn(b -> b.lastSuccessAt() == null)
+                .hasSizeGreaterThanOrEqualTo(3);
+    }
+
     /** Issue #18: one tick checks at most so many boards, those waiting longest first. */
     @Test
     void dueBoardsAreCappedAndTheLongestWaitingComeFirst() {

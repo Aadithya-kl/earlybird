@@ -533,3 +533,47 @@ One section per build block: what was built, why, the alternatives, what breaks 
    - The job is found at that board's next check, at most 9 minutes later (up to 30 if the budget is tight).
    - The board turns hot at the next tick, and its next check moves forward to 3 minutes, so any follow-up postings are found quickly.
    - The alert itself still goes out within seconds of the job being found.
+
+## Issue #28 — Finding companies automatically (2026-11-29)
+
+### What was built
+- **`--discover-boards`**, a command that needs no Spring context or database, like `--validate-boards`:
+  1. **Harvest.** Read the newest Common Crawl URL indexes for `jobs.ashbyhq.com/*`, `boards.greenhouse.io/*`, `job-boards.greenhouse.io/*`, `jobs.lever.co/*` and every `*.keka.com` subdomain, and turn each URL into a (platform, token) pair.
+  2. **Filter.** Drop boards already watched, plus `discovery-ignore.csv`.
+  3. **Check.** Fetch each remaining board with the poller's own `JobSource` parsers, at most 4 requests at a time per platform. Keep it if it has at least one open tech job in India and at most 1,000 jobs.
+  4. **Name it.** Get the company's name and website from the platform's public pages: the Greenhouse API, the organization data embedded in Ashby's board page, Keka's portal info, and Lever's page title.
+- **A monthly workflow** builds the app, runs discovery, renders logo cards (on Windows, for the font), runs the seed and logo tests, and proposes the result in a pull request with a report. The maintainer reviews and merges it, and the app loads `discovered-boards.csv` next to the seed list.
+- **The poller** takes on at most 20 never-checked boards per tick, so 600 new boards spread over ~30 ticks.
+
+### Measured before building
+The last three Common Crawl indexes held 10,144 board tokens. Checking every Keka and Lever token, and 500 random Greenhouse and Ashby tokens each, gave the yield: 215 Keka, ~260 Greenhouse, ~110 Ashby and 22 Lever boards with India tech jobs. That's ~600 companies, and open India jobs watched go from ~5,700 to ~15,000.
+
+### Why this design
+- **Common Crawl, not search engines or scraping job sites.** It's a public dataset meant for this kind of research, and querying its index is cheap. Job platforms' own sitemaps aren't public, and search APIs cost money.
+- **Reuse the poller's parsers.** A board discovery accepts is one the poller can read, by construction.
+- **A pull request, not a database write.** The repository stays the list of what's watched. A human glances at ~600 names once, and new companies get logo cards, which need a Windows font and network calls the 0.1-CPU production instance shouldn't make. It also costs nothing on Render.
+- **Keep junk out cheaply.** Demo boards and boards that opt out of indexing are skipped; tokens are lower-cased so one company isn't added twice; an ignore list stops removed boards from coming back next month.
+
+### Alternatives considered
+| Option | Why not |
+|---|---|
+| Discover inside the app, writing straight to the database | Uses Render's CPU and bandwidth, nothing gets reviewed, and new companies would have no logo cards |
+| Guess tokens from company-name lists | It's how the first 130 boards were found: slow, and it misses companies nobody thought of |
+| Commercial job APIs | Paid, or forbid storing and re-sending jobs |
+| Check only a sample | The sample is how the yield was estimated; the monthly run checks every candidate, because each one is cheap |
+
+### What breaks first
+- **At 10× companies:** the check budget from #18 slows quiet boards to every 30 minutes, then can't fit them at all. Discovery would need a stricter bar, for example several India tech jobs or a recent posting.
+- **At 100×:** the PR stops being reviewable. Discovery would write to the database directly, with automatic quality signals in place of a human glance.
+
+### Likely interview questions
+1. **"How do you find companies that use a given ATS?"**
+   - The Common Crawl URL index lists every URL each monthly crawl fetched, queryable by prefix. Board URLs contain the company's token.
+   - Harvest them, deduplicate, then confirm each one against the ATS's public API.
+2. **"How do you stop discovery from adding junk?"**
+   - The board must answer the real API and have an India tech job.
+   - The platform must name the company and not mark it as a demo or opted out.
+   - A person reviews the pull request, and the ignore list keeps removed boards from coming back.
+3. **"Adding 600 boards at once: what happens in production?"**
+   - The first check of a board downloads everything, so the poller takes on at most 20 new boards per tick: about an hour and a half to absorb all 600.
+   - After that, the check budget gives quiet boards longer intervals, so traffic stays inside Render's limit.

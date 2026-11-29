@@ -1,0 +1,115 @@
+# Board discovery (issue #28): once a month, find companies with open tech jobs in India that EarlyBird doesn't watch
+# yet, and propose them in a pull request for the maintainer to review and merge.
+#
+# 1. Build the app and run `java -jar earlybird.jar --discover-boards`. It harvests job-board tokens from the newest
+#    Common Crawl indexes, checks each new one against the platform's public API, and adds the keepers to
+#    src/main/resources/boards/discovered-boards.csv.
+# 2. Render a logo card for each new company with a known website (scripts/logos/). Runs on Windows because the
+#    cards use the Segoe UI font; Windows runners come with Python for the logo scripts.
+# 3. Run the seed and logo tests, push a branch, and open a pull request with the discovery report.
+# 4. Start CI on that branch. Pull requests opened with GITHUB_TOKEN don't trigger workflows by themselves, and main
+#    only accepts pull requests whose CI passed.
+#
+# Opening the pull request needs "Allow GitHub Actions to create and approve pull requests" (Settings → Actions →
+# General). Without it, the branch is still pushed and an issue links to a ready-made pull request: one click to open
+# it, and then CI runs as for any pull request.
+name: Discover boards
+
+on:
+  schedule:
+    - cron: '0 4 3 * *' # 04:00 UTC on the 3rd of each month, after Common Crawl's monthly index is out
+  workflow_dispatch:
+    inputs:
+      crawls:
+        description: How many of the newest Common Crawl indexes to read
+        default: '3'
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+  actions: write
+
+concurrency:
+  group: discover
+  cancel-in-progress: false
+
+jobs:
+  discover:
+    name: Find new boards and propose them
+    if: github.repository == 'yuvrajtiwary-bitmesraece/earlybird'
+    runs-on: windows-latest
+    timeout-minutes: 240
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+
+      - name: Build
+        run: ./mvnw -B -ntp -q -DskipTests package
+
+      - name: Discover boards
+        run: java -jar target/earlybird.jar --discover-boards --crawls=${{ inputs.crawls || '3' }} --out=reports/discovery
+
+      - name: Logo cards for the new companies
+        run: |
+          rows=$(($(wc -l < reports/discovery/new-boards.csv) - 1))
+          echo "$rows new companies with a website"
+          if [ "$rows" -gt 0 ]; then
+            python -I scripts/logos/find_logos.py reports/discovery/new-boards.csv reports/discovery/wikidata.json
+            python -I scripts/logos/fetch_images.py reports/discovery/wikidata.json reports/discovery/raw
+            java -Djava.awt.headless=true scripts/logos/LogoCards.java reports/discovery/new-boards.csv \
+              reports/discovery/raw src/main/resources/static/logos
+          fi
+
+      - name: The lists and logo cards are consistent
+        run: ./mvnw -B -ntp -q test -Dtest='SeedBoardsTest,LogoCardsTest' -Dsurefire.failIfNoSpecifiedTests=false
+
+      - name: Open a pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if git diff --quiet -- src/main/resources/boards/discovered-boards.csv; then
+            echo "No new boards this time."
+            exit 0
+          fi
+          added=$(git diff -U0 -- src/main/resources/boards/discovered-boards.csv | grep -c '^+[a-z]')
+          branch="discovery/$(date -u +%Y-%m-%d)-run${{ github.run_number }}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$branch"
+          git add src/main/resources/boards/discovered-boards.csv src/main/resources/static/logos
+          git commit -m "Watch $added companies found by board discovery" -m "Refs #28"
+          git push origin "$branch"
+          title="Watch $added companies found by board discovery ($(date -u '+%B %Y'))"
+          if gh pr create --base main --head "$branch" --title "$title" --body-file reports/discovery/report.md; then
+            gh workflow run CI --ref "$branch"
+          else
+            # Actions may not open pull requests here: leave a one-click link instead.
+            url="https://github.com/${{ github.repository }}/compare/main...$branch?expand=1"
+            {
+              echo "Board discovery pushed \`$branch\` with $added new companies, but couldn't open the pull request"
+              echo "(Settings → Actions → General → \"Allow GitHub Actions to create and approve pull requests\" is off)."
+              echo
+              echo "**[Open the pull request]($url)**, then paste the report below as its description."
+              echo
+              cat reports/discovery/report.md
+            } > issue.md
+            gh issue create --title "$title: open the pull request" --body-file issue.md
+            echo "Open the pull request: $url" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Keep the report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: discovery-report
+          path: reports/discovery/
+          if-no-files-found: ignore
