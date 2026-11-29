@@ -38,10 +38,17 @@ public class CatchUp {
     /**
      * A location naming India, a major Indian city, or remote India. A Postgres regex, matched case-insensitively
      * ({@code ~*}); {@link #isIndian} applies the same pattern in Java.
+     *
+     * <p>Names must be whole words, so "Indiana" and "Indianapolis" don't count (issue #24). Postgres spells word
+     * boundaries {@code \m}/{@code \M} and Java {@code \b}, so the pattern asks for a non-letter or the start/end
+     * of the text instead, which both understand. The class names both cases so it doesn't depend on how each engine
+     * folds case in a negated class.
      */
-    public static final String INDIA_LOCATION = "(india|bengaluru|bangalore|hyderabad|pune|chennai|gurugram|gurgaon"
+    public static final String INDIA_LOCATION = "(^|[^a-zA-Z])"
+            + "(india|bengaluru|bangalore|hyderabad|pune|chennai|gurugram|gurgaon"
             + "|noida|delhi|mumbai|kolkata|ahmedabad|kochi|cochin|jaipur|indore|coimbatore|trivandrum"
-            + "|thiruvananthapuram|chandigarh|mohali|vadodara|nagpur|bhubaneswar|mysore|mysuru)";
+            + "|thiruvananthapuram|chandigarh|mohali|vadodara|nagpur|bhubaneswar|mysore|mysuru)"
+            + "([^a-zA-Z]|$)";
 
     private static final java.util.regex.Pattern INDIA =
             java.util.regex.Pattern.compile(INDIA_LOCATION, java.util.regex.Pattern.CASE_INSENSITIVE);

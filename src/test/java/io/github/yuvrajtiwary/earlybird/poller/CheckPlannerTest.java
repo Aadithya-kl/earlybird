@@ -154,7 +154,8 @@ class CheckPlannerTest {
 
         assertThat(List.of("Bengaluru, India", "Gurugram", "Remote - India", "Remote", "Anywhere", "Hyderabad / Pune"))
                 .allSatisfy(l -> assertThat(hot.matcher(l).find()).as(l).isTrue());
-        assertThat(List.of("San Francisco, CA", "London, UK", "Berlin", "Singapore"))
+        assertThat(List.of("San Francisco, CA", "London, UK", "Berlin", "Singapore", "Indianapolis, IN",
+                "Indiana, United States"))
                 .allSatisfy(l -> assertThat(hot.matcher(l).find()).as(l).isFalse());
     }
 }
