@@ -11,6 +11,8 @@ earlybird:
     # Every board keeps its source's interval, so ticks in one test don't reschedule another test's boards.
     # CheckPlannerTest and RepositoriesIT cover adaptive scheduling (issue #18).
     adaptive: false
+    # Every test board is new; RepositoriesIT covers the per-tick cap on first checks (issue #28).
+    first-checks-per-tick: 1000
     qstash-current-signing-key: sig_test_current_0123456789abcdef
     qstash-next-signing-key: sig_test_next_0123456789abcdef
   db-schema: earlybird
@@ -27,6 +29,7 @@ earlybird:
   sources:
     # Don't load the ~130 real seed boards into the test database.
     seed-file: ""
+    discovered-file: ""
   tagging:
     # Tests call TaggingWorker.drain() themselves, so nothing is tagged behind their back.
     background: false

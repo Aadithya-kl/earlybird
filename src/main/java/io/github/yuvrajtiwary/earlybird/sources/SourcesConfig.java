@@ -45,32 +45,40 @@ class SourcesConfig {
         return new io.github.yuvrajtiwary.earlybird.poller.CatchUp(postings, boards, sources, clock);
     }
 
-    /** Adds any seed board not yet in the database. Existing boards are left alone (insert-if-absent). */
+    /**
+     * Adds any seed or discovered board (issue #28) not yet in the database. Existing boards are left alone
+     * (insert-if-absent), apart from their website domain, which follows the file.
+     */
     @Bean
     ApplicationRunner seedBoardLoader(EarlyBirdProperties properties, ResourceLoader resources,
             BoardRepository boards) {
         return args -> {
-            String location = properties.sources().seedFile();
-            if (location == null || location.isBlank()) {
-                log.info("Seed boards: skipped (no seed file configured)");
-                return;
-            }
-            Resource resource = resources.getResource(location);
-            List<SeedBoard> seeds;
-            try (Reader reader = new InputStreamReader(resource.getInputStream(), StandardCharsets.UTF_8)) {
-                seeds = SeedBoards.parse(reader);
-            }
-            int added = 0;
-            int domains = 0;
-            for (SeedBoard seed : seeds) {
-                if (boards.insertIfAbsent(seed.source(), seed.token(), seed.company())) {
-                    added++;
-                }
-                if (seed.domain() != null && boards.updateDomain(seed.source(), seed.token(), seed.domain())) {
-                    domains++;
-                }
-            }
-            log.info("Seed boards: {} in {}, {} newly added, {} domains set", seeds.size(), location, added, domains);
+            load("Seed boards", properties.sources().seedFile(), resources, boards);
+            load("Discovered boards", properties.sources().discoveredFile(), resources, boards);
         };
+    }
+
+    private static void load(String what, String location, ResourceLoader resources, BoardRepository boards)
+            throws java.io.IOException {
+        if (location == null || location.isBlank()) {
+            log.info("{}: skipped (no file configured)", what);
+            return;
+        }
+        Resource resource = resources.getResource(location);
+        List<SeedBoard> seeds;
+        try (Reader reader = new InputStreamReader(resource.getInputStream(), StandardCharsets.UTF_8)) {
+            seeds = SeedBoards.parse(reader);
+        }
+        int added = 0;
+        int domains = 0;
+        for (SeedBoard seed : seeds) {
+            if (boards.insertIfAbsent(seed.source(), seed.token(), seed.company())) {
+                added++;
+            }
+            if (seed.domain() != null && boards.updateDomain(seed.source(), seed.token(), seed.domain())) {
+                domains++;
+            }
+        }
+        log.info("{}: {} in {}, {} newly added, {} domains set", what, seeds.size(), location, added, domains);
     }
 }

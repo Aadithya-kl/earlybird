@@ -1,6 +1,7 @@
 package io.github.yuvrajtiwary.earlybird.poller;
 
 import io.github.yuvrajtiwary.earlybird.common.AdminAlerts;
+import io.github.yuvrajtiwary.earlybird.config.EarlyBirdProperties;
 import io.github.yuvrajtiwary.earlybird.config.ConditionalOnRole;
 import io.github.yuvrajtiwary.earlybird.config.Role;
 import io.github.yuvrajtiwary.earlybird.events.OutboxRelay;
@@ -23,7 +24,8 @@ import org.springframework.stereotype.Service;
 
 /**
  * One poller tick: plan how often each board is checked ({@link CheckPlanner}), check the boards that are due
- * (failing boards back off; at most {@value #MAX_BOARDS_PER_TICK}, longest-waiting first), record the outcome, tell
+ * (failing boards back off; at most {@value #MAX_BOARDS_PER_TICK}, longest-waiting first, plus a few never-checked
+ * boards, see {@link BoardRepository#findDue(Instant, int, int)}), record the outcome, tell
  * the admin if ticks keep failing or many boards do, then run the outbox relay, which publishes events that didn't
  * reach the bus earlier.
  * Boards are checked in parallel on virtual threads, at most {@value #MAX_CONCURRENT_BOARDS} at a time. Each check
@@ -63,9 +65,11 @@ public class TickService {
     private final AdminAlerts admin;
     private final Clock clock;
     private final MeterRegistry meters;
+    private final int firstChecksPerTick;
 
     public TickService(BoardRepository boards, CheckPlanner planner, TickRepository ticks, BoardChecker checker,
-            OutboxRelay relay, AdminAlerts admin, Clock clock, MeterRegistry meters) {
+            OutboxRelay relay, AdminAlerts admin, Clock clock, MeterRegistry meters, EarlyBirdProperties props) {
+        this.firstChecksPerTick = props.scheduler().firstChecksPerTick();
         this.boards = boards;
         this.planner = planner;
         this.ticks = ticks;
@@ -85,7 +89,7 @@ public class TickService {
         } catch (RuntimeException e) {
             log.error("Check planning failed; boards keep their current intervals", e);
         }
-        List<BoardCheckResult> results = checkAll(boards.findDue(started, MAX_BOARDS_PER_TICK));
+        List<BoardCheckResult> results = checkAll(boards.findDue(started, MAX_BOARDS_PER_TICK, firstChecksPerTick));
 
         int failed = (int) results.stream().filter(BoardCheckResult::failed).count();
         int unchanged = (int) results.stream()

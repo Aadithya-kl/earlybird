@@ -60,7 +60,7 @@ public class CatchUp {
         this.clock = clock;
     }
 
-    static boolean isIndian(String location) {
+    public static boolean isIndian(String location) {
         return location != null && INDIA.matcher(location).find();
     }
 

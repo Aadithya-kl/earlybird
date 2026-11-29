@@ -133,16 +133,18 @@ public record EarlyBirdProperties(
      * @param adaptive      check quiet boards less often (spec 3.6, issue #18)
      * @param checksPerHour the hourly board-check budget adaptive scheduling plans within: each check costs ~1.3 KB
      *                      of Render's 5 GB/month outbound allowance, so 3,000/h is ~2.9 GB/month
+     * @param firstChecksPerTick how many never-checked boards one tick may take on (issue #28): a first check
+     *                      downloads every job, so hundreds of newly discovered boards are spread over ticks
      */
     public record Scheduler(
             SchedulerMode mode, String qstashCurrentSigningKey, String qstashNextSigningKey, boolean adaptive,
-            @DefaultValue("3000") int checksPerHour) {
+            @DefaultValue("3000") int checksPerHour, @DefaultValue("20") int firstChecksPerTick) {
 
         @Override
         public String toString() {
             return "Scheduler[mode=" + mode + ", qstashCurrentSigningKey=" + mask(qstashCurrentSigningKey)
                     + ", qstashNextSigningKey=" + mask(qstashNextSigningKey) + ", adaptive=" + adaptive
-                    + ", checksPerHour=" + checksPerHour + "]";
+                    + ", checksPerHour=" + checksPerHour + ", firstChecksPerTick=" + firstChecksPerTick + "]";
         }
     }
 
@@ -158,7 +160,9 @@ public record EarlyBirdProperties(
             @DefaultValue("https://api.ashbyhq.com") URI ashbyBaseUrl,
             /** A template: {tenant} is each company's keka.com subdomain (issue #16). */
             @DefaultValue("https://{tenant}.keka.com") String kekaBaseUrl,
-            @DefaultValue("classpath:boards/seed-boards.csv") String seedFile) {}
+            @DefaultValue("classpath:boards/seed-boards.csv") String seedFile,
+            /** Boards found by board discovery (issue #28), loaded like the seed list. Empty skips it. */
+            @DefaultValue("classpath:boards/discovered-boards.csv") String discoveredFile) {}
 
     @Override
     public String toString() {
@@ -300,6 +304,9 @@ public record EarlyBirdProperties(
         }
         if (scheduler.checksPerHour() < 60 || scheduler.checksPerHour() > 100_000) {
             p.add("POLLER_CHECKS_PER_HOUR must be between 60 and 100000");
+        }
+        if (scheduler.firstChecksPerTick() < 1) {
+            p.add("earlybird.scheduler.first-checks-per-tick must be at least 1");
         }
 
         // Alerts

@@ -1,0 +1,4 @@
+# Boards found by board discovery (issue #28): java -jar earlybird.jar --discover-boards, run monthly
+# by .github/workflows/discover.yml. Same format as seed-boards.csv. To stop watching a company,
+# delete its line here and add "source,token" to discovery-ignore.csv, or the next run adds it back.
+source,token,domain,company
