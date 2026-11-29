@@ -84,9 +84,11 @@ class ResumeUpload {
         String sha256 = sha256(bytes);
         Profile profile = profiles.find(user.id()).orElseThrow();
 
+        // During setup the all-set card follows straight away, so the resume result goes without its own card.
+        String card = session.state() == State.ONBOARDING_RESUME ? null : cards.url(Card.SKILLS);
         if (sha256.equals(profile.resumeSha256())) {
             // same file: no second Gemini call
-            api.sendMessage(chatId, Texts.sameResume(profile), null, cards.url(Card.SKILLS));
+            api.sendMessage(chatId, Texts.sameResume(profile), null, card);
         } else {
             ResumeFacts facts;
             try {
@@ -98,7 +100,7 @@ class ResumeUpload {
             }
             profiles.applyResume(user.id(), facts, sha256);
             log.info("Resume read for user {}: {} skills", user.id(), facts.skills().size());
-            api.sendMessage(chatId, Texts.resumeRead(facts, profile.yearsExperience()), null, cards.url(Card.SKILLS));
+            api.sendMessage(chatId, Texts.resumeRead(facts, profile.yearsExperience()), null, card);
         }
 
         if (session.state() == State.ONBOARDING_RESUME) {

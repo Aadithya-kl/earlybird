@@ -228,7 +228,8 @@ class ProfileFlows {
 
     private String skipResumeTapped(User user, Session session, long chatId, long messageId) {
         if (session.state() == State.ONBOARDING_RESUME) {
-            api.editMessageReplyMarkup(chatId, messageId, null);
+            // Shrinks to one line like the other answered steps, so the all-set card isn't stacked under this one.
+            api.editMessageText(chatId, messageId, done(Texts.stepResume(), "Skipped"), null);
             finish(user, chatId);
             return null;
         }
