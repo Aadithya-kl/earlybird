@@ -8,6 +8,9 @@ on:
   push:
     branches: [main]
   pull_request:
+  # The discovery workflow starts CI on the branch it proposes (issue #28): pull requests opened by GitHub Actions
+  # don't trigger workflows themselves, and main only accepts pull requests whose CI passed.
+  workflow_dispatch:
 
 permissions:
   contents: read
