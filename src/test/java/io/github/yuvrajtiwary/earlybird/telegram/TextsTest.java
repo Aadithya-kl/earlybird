@@ -106,9 +106,33 @@ class TextsTest {
     @Test
     void onboardingStepsShowTheirProgress() {
         assertThat(Texts.stepRoles())
-                .isEqualTo("<b>Roles</b> · step 1 of 5\nWhich kinds of roles do you want? Pick all that fit, then tap Done.");
-        assertThat(Texts.stepInternships()).startsWith("<b>Internships</b> · step 4 of 5");
-        assertThat(Texts.stepResume()).startsWith("<b>Resume</b> · step 5 of 5");
+                .isEqualTo("<b>Roles</b> · step 1 of 5\nWhich kinds of roles do you want? Pick all that fit, then tap Next.");
+        assertThat(Texts.stepInternships(List.of(), List.of(), 0)).startsWith("<b>Internships</b> · step 4 of 5");
+        assertThat(Texts.stepResume()).startsWith("<b>Resume</b> · step 5 of 5").contains("paperclip");
+    }
+
+    /** Issue #45: the setup message changes in place, so each step shows the answers given so far. */
+    @Test
+    void laterStepsShowTheAnswersSoFar() {
+        var roles = List.of(RoleCategory.BACKEND, RoleCategory.DATA_SCIENCE_ML);
+        var places = List.of(io.github.yuvrajtiwary.earlybird.profiles.LocationChoice.PUNE,
+                io.github.yuvrajtiwary.earlybird.profiles.LocationChoice.REMOTE_INDIA);
+
+        assertThat(Texts.stepLocations(roles)).endsWith("<i>Roles: Backend, Data science / ML</i>");
+        assertThat(Texts.stepExperience(roles, places))
+                .endsWith("<i>Roles: Backend, Data science / ML\nLocations: Pune, Remote (India)</i>");
+        assertThat(Texts.stepInternships(roles, places, 1.5)).endsWith("\nExperience: 1–2 years</i>");
+    }
+
+    /** Issue #45: "all set" says whether open jobs that already match are on their way. */
+    @Test
+    void allSetSaysWhatComesNext() {
+        Profile p = profile(List.of("Java"));
+
+        assertThat(Texts.alertsOn(p, 3)).contains("<b>3 open jobs already match you.</b> They're coming up next.");
+        assertThat(Texts.alertsOn(p, 1)).contains("<b>One open job already matches you.</b> It's coming up next.");
+        assertThat(Texts.alertsOn(p, 0)).contains("Nothing open matches you right now");
+        assertThat(Texts.alertsOn(p)).doesNotContain("open job", "Nothing open").contains("/jobs");
     }
 
     @Test
@@ -124,9 +148,13 @@ class TextsTest {
     @Test
     void everyMessageIsWellFormedHtmlWithinTelegramsLimit() {
         var facts = new ResumeFacts(List.of("Java", "R&D"), 2.5, 2023, List.of());
+        var roles = List.of(RoleCategory.QA_TEST);
+        var places = List.of(io.github.yuvrajtiwary.earlybird.profiles.LocationChoice.DELHI_NCR);
         List<String> all = new java.util.ArrayList<>(List.of(Texts.welcome("<b>Asha"), Texts.stepRoles(),
-                Texts.stepLocations(), Texts.stepExperience(), Texts.stepInternships(), Texts.stepResume(),
-                Texts.alertsOn(profile(List.of("C++"))), Texts.alertsOn(profile(List.of())), Texts.prefs(profile(List.of("Go"))),
+                Texts.stepLocations(roles), Texts.stepExperience(roles, places), Texts.stepInternships(roles, places, 0),
+                Texts.stepResume(), Texts.alertsOn(profile(List.of("C++"))), Texts.alertsOn(profile(List.of())),
+                Texts.alertsOn(profile(List.of("Go")), 3), Texts.alertsOn(profile(List.of("Go")), 1),
+                Texts.alertsOn(profile(List.of("Go")), 0), Texts.prefs(profile(List.of("Go"))),
                 Texts.editRoles(), Texts.editLocations(), Texts.editExperience(), Texts.editInternships(),
                 Texts.minScorePrompt(), Texts.dailyCapPrompt(), Texts.uploadPrompt(), Texts.resumeRead(facts, 0),
                 Texts.resumeRead(new ResumeFacts(List.of(), null, null, List.of()), 0), Texts.sameResume(profile(List.of("Go"))),

@@ -105,7 +105,7 @@ class ResumeUpload {
         }
 
         if (session.state() == State.ONBOARDING_RESUME) {
-            flows.finish(user, chatId); // sends recent matches too
+            flows.finish(user, chatId, session); // sends recent matches too
         } else {
             sessions.save(user.id(), Session.idle());
             flows.sendRecentMatches(user); // new skills can mean new matches

@@ -40,6 +40,28 @@ class KeyboardsTest {
                 .singleElement().extracting(InlineKeyboardButton::text).isEqualTo("✓ Remote (India)");
     }
 
+    /** Issue #45: setup happens in one message, so its steps carry « Back (from step 2) and Next. */
+    @Test
+    void setupStepsCanGoBackAndForward() {
+        assertThat(buttons(Keyboards.welcome())).extracting(InlineKeyboardButton::callbackData).containsExactly("go:setup");
+        assertThat(lastRow(Keyboards.setupRoles(List.of()))).containsExactly("r:done");
+        assertThat(lastRow(Keyboards.setupLocations(List.of()))).containsExactly(Keyboards.BACK, "l:done");
+        assertThat(lastRow(Keyboards.setupExperience())).containsExactly(Keyboards.BACK);
+        assertThat(lastRow(Keyboards.setupInternships())).containsExactly(Keyboards.BACK);
+        assertThat(lastRow(Keyboards.setupResume())).containsExactly(Keyboards.BACK, "cv:skip");
+        assertThat(buttons(Keyboards.setupRoles(List.of(RoleCategory.MOBILE))))
+                .filteredOn(b -> b.callbackData().equals("r:mobile"))
+                .singleElement().extracting(InlineKeyboardButton::text).isEqualTo("✓ Mobile");
+        // The /prefs editors keep Done and have no Back.
+        assertThat(lastRow(Keyboards.roles(List.of()))).containsExactly("r:done");
+        assertThat(buttons(Keyboards.experience())).extracting(InlineKeyboardButton::callbackData)
+                .doesNotContain(Keyboards.BACK);
+    }
+
+    private static List<String> lastRow(InlineKeyboardMarkup keyboard) {
+        return keyboard.inlineKeyboard().getLast().stream().map(InlineKeyboardButton::callbackData).toList();
+    }
+
     @Test
     void offersExactlyTheSpecsChoices() {
         assertThat(buttons(Keyboards.roles(List.of()))).hasSize(10 + 1);             // 10 roles + Done

@@ -58,6 +58,7 @@ final class Texts {
 
     // ------------------------------------------------------------------------------------ onboarding
 
+    /** Sent with one button, Set up my alerts; the five steps then appear in this same message (issue #45). */
     static String welcome(String firstName) {
         String name = firstName == null || firstName.isBlank() ? "" : ", " + escape(firstName);
         return "<b>Welcome to EarlyBird" + name + "</b>\n\n"
@@ -65,7 +66,7 @@ final class Texts {
                 + "that fits you goes live, with your match score and the skills you're missing.\n\n"
                 + "<i>I keep only your Telegram name, your preferences and the skills from your resume, never the "
                 + "file. /delete erases everything, any time.</i>\n\n"
-                + "Setup takes about a minute.";
+                + "Five quick questions and you're set. It takes about a minute.";
     }
 
     /** "<b>Roles</b> · step 1 of 5". The first line is what stays once the step is answered. */
@@ -74,31 +75,64 @@ final class Texts {
     }
 
     static String stepRoles() {
-        return step(1, "Roles") + "\nWhich kinds of roles do you want? Pick all that fit, then tap Done.";
+        return step(1, "Roles") + "\nWhich kinds of roles do you want? Pick all that fit, then tap Next.";
     }
 
-    static String stepLocations() {
-        return step(2, "Locations") + "\nWhere can you work? Pick all that fit, then tap Done.";
+    static String stepLocations(Collection<RoleCategory> roles) {
+        return step(2, "Locations") + "\nWhere can you work? Pick all that fit, then tap Next."
+                + soFar(roles, null, null);
     }
 
-    static String stepExperience() {
-        return step(3, "Experience") + "\nHow much full-time work experience do you have?";
+    static String stepExperience(Collection<RoleCategory> roles, Collection<LocationChoice> locations) {
+        return step(3, "Experience") + "\nHow much full-time work experience do you have?"
+                + soFar(roles, locations, null);
     }
 
-    static String stepInternships() {
-        return step(4, "Internships") + "\nShould I include internships?";
+    static String stepInternships(Collection<RoleCategory> roles, Collection<LocationChoice> locations, double years) {
+        return step(4, "Internships") + "\nShould I include internships?" + soFar(roles, locations, years);
     }
 
     static String stepResume() {
         return step(5, "Resume") + "\nSend your resume as a PDF and I'll pick out your skills, so I can score each "
-                + "job and tell you what you're missing.\n\n" + CONSENT;
+                + "job and tell you what you're missing. Attach it with the paperclip, as a file.\n\n" + CONSENT;
+    }
+
+    /**
+     * The answers so far, under the question: the setup message changes in place, so the earlier steps are no
+     * longer on screen. Only our own labels go in, so nothing needs escaping.
+     */
+    private static String soFar(Collection<RoleCategory> roles, Collection<LocationChoice> locations, Double years) {
+        StringBuilder text = new StringBuilder("\n\n<i>Roles: ").append(roles(roles));
+        if (locations != null) {
+            text.append("\nLocations: ").append(locations(locations));
+        }
+        if (years != null) {
+            text.append("\nExperience: ").append(Labels.experience(years));
+        }
+        return text.append("</i>").toString();
     }
 
     static String alertsOn(Profile p) {
-        return "<b>You're all set. Alerts are on.</b>\n\n"
-                + profileCard(p) + "\n\n"
-                + "I'll message you here when a matching job goes live.\n"
-                + "<i>/prefs to change anything · /help for all commands</i>";
+        return alertsOn(p, -1);
+    }
+
+    /**
+     * @param openMatches how many open jobs that already match were just sent, which arrive right after this
+     *                    message; 0 if none; -1 to say nothing about them (e.g. /start once set up)
+     */
+    static String alertsOn(Profile p, int openMatches) {
+        StringBuilder text = new StringBuilder("<b>You're all set. Alerts are on.</b>\n\n")
+                .append(profileCard(p)).append("\n\n")
+                .append("I'll message you here when a matching job goes live.");
+        if (openMatches == 1) {
+            text.append("\n<b>One open job already matches you.</b> It's coming up next.");
+        } else if (openMatches > 1) {
+            text.append("\n<b>").append(openMatches).append(" open jobs already match you.</b> They're coming up next.");
+        } else if (openMatches == 0) {
+            text.append("\nNothing open matches you right now, so the first one will be brand new.");
+        }
+        return text.append("\n<i>/jobs your best matches · /prefs to change anything · /help for all commands</i>")
+                .toString();
     }
 
     // ------------------------------------------------------------------------------------ preferences

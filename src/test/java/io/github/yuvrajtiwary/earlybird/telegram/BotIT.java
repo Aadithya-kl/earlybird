@@ -73,6 +73,7 @@ class BotIT {
         stubResumeFile(fileId);
 
         send(message("/start"));
+        send(tap("go:setup"));
         send(tap("r:backend"));
         send(tap("r:fullstack"));
         send(tap("r:done"));
@@ -97,20 +98,27 @@ class BotIT {
         assertThat(user.consentAt()).isNotNull();
         assertThat(messagesTo(telegramUserId)).anyMatch(m -> m.contains("Alerts are on"));
 
-        // Issue #20: each screen opens with its header card; an answered step shrinks to one line without it.
+        // Issue #45: /start sends only the welcome card, with one button. Each step is an edit of that message with
+        // its own header card (issue #20), and from step 2 on it shows the answers so far and « Back.
         String cards = "https://earlybird.test/cards/";
         assertThat(messagesTo(telegramUserId))
-                .anySatisfy(m -> assertThat(m).contains("Welcome to EarlyBird", cards + "welcome.png?v="))
-                .anySatisfy(m -> assertThat(m).contains("step 1 of 5", cards + "step-1-roles.png?v=", "\"show_above_text\":true"))
-                .anySatisfy(m -> assertThat(m).contains("step 5 of 5", cards + "step-5-resume.png?v="))
+                .anySatisfy(m -> assertThat(m).contains("Welcome to EarlyBird", cards + "welcome.png?v=", "go:setup"))
+                .noneMatch(m -> m.contains("step 1 of 5") || m.contains("Resume read"));
+        await().untilAsserted(() -> assertThat(editsIn(telegramUserId))
+                .anySatisfy(e -> assertThat(e).contains("step 1 of 5", cards + "step-1-roles.png?v=",
+                        "\"show_above_text\":true"))
+                .anySatisfy(e -> assertThat(e).contains("step 2 of 5", "Roles: Backend, Full-stack", Keyboards.BACK))
+                .anySatisfy(e -> assertThat(e).contains("step 5 of 5", cards + "step-5-resume.png?v=", "cv:skip"))
+                // After the PDF, step 5 keeps its header but loses the buttons, which would only be out of date.
+                .anySatisfy(e -> assertThat(e).contains("step 5 of 5", "Sent", "\"is_disabled\":true")
+                        .doesNotContain("cv:skip"))
+                // The reading notice turns into the result; during setup it has no card, as all-set follows at once.
+                .anySatisfy(e -> assertThat(e).contains("Resume read", "\"is_disabled\":true"))
+                // All-set, sent below the result, then says whether open jobs that already match are coming.
+                .anySatisfy(e -> assertThat(e).contains("Alerts are on", cards + "all-set.png?v=")
+                        .containsAnyOf("already match", "Nothing open matches")));
+        assertThat(messagesTo(telegramUserId))
                 .anySatisfy(m -> assertThat(m).contains("Alerts are on", cards + "all-set.png?v="));
-        assertThat(editsIn(telegramUserId))
-                .anySatisfy(e -> assertThat(e).contains("step 1 of 5", "\"is_disabled\":true").doesNotContain(cards));
-        // The all-set card follows the resume result at once, so during setup the result has no card of its own.
-        // Issue #45: the "Reading your resume…" notice turns into the result, so the result is an edit.
-        await().untilAsserted(() -> assertThat(editsIn(telegramUserId)).filteredOn(e -> e.contains("Resume read"))
-                .singleElement().satisfies(e -> assertThat(e).contains("\"is_disabled\":true")));
-        assertThat(messagesTo(telegramUserId)).noneMatch(m -> m.contains("Resume read"));
     }
 
     @Test
@@ -135,7 +143,7 @@ class BotIT {
         send(start); // Telegram re-delivers webhook updates it isn't sure we got
 
         await().during(Duration.ofMillis(700)).atMost(Duration.ofSeconds(10))
-                .until(() -> messagesTo(telegramUserId).stream().filter(m -> m.contains("step 1 of 5")).count() == 1);
+                .until(() -> messagesTo(telegramUserId).stream().filter(m -> m.contains("Welcome to EarlyBird")).count() == 1);
     }
 
     @Test
@@ -207,15 +215,45 @@ class BotIT {
         await().untilAsserted(() -> assertThat(editsIn(telegramUserId)).anyMatch(m -> m.contains("has been deleted")));
     }
 
-    /** Issue #20: a skipped resume step shrinks like any answered step, so its card isn't stacked on all-set's. */
+    /** Issue #45: skipping the resume turns the setup message itself into "all set": one message, start to end. */
     @Test
-    void skippingTheResumeShrinksTheLastStep() {
+    void skippingTheResumeTurnsTheSetupMessageIntoAllSet() {
         onboardWithoutResume();
 
-        await().untilAsserted(() -> assertThat(messagesTo(telegramUserId))
-                .anySatisfy(m -> assertThat(m).contains("Alerts are on", "all-set.png")));
-        assertThat(editsIn(telegramUserId))
-                .anySatisfy(e -> assertThat(e).contains("step 5 of 5", "Skipped", "\"is_disabled\":true"));
+        await().untilAsserted(() -> assertThat(editsIn(telegramUserId))
+                .anySatisfy(e -> assertThat(e).contains("Alerts are on", "all-set.png").doesNotContain("cv:skip"))
+                .anySatisfy(e -> assertThat(e).contains("Alerts are on").containsAnyOf("already match", "Nothing open")));
+        assertThat(messagesTo(telegramUserId))
+                .noneMatch(m -> m.contains("all-set.png") || m.contains("step 1 of 5") || m.contains("step 5 of 5"))
+                .filteredOn(m -> m.contains("Welcome to EarlyBird")).hasSize(1);
+    }
+
+    /** Issue #45: « Back shows the previous step with its answer still picked, and a changed answer is kept. */
+    @Test
+    void backReturnsToThePreviousStepWithItsAnswerStillPicked() {
+        send(message("/start"));
+        send(tap("go:setup"));
+        send(tap("r:backend"));
+        send(tap("r:done"));
+        send(tap(Keyboards.BACK));
+
+        await().untilAsserted(() -> assertThat(editsIn(telegramUserId)).filteredOn(e -> e.contains("step 1 of 5"))
+                .hasSize(2).last().satisfies(e -> assertThat(e).containsAnyOf("✓ Backend", "\\u2713 Backend")));
+
+        send(tap("r:mobile"));
+        send(tap("r:done"));
+        send(tap("l:pune"));
+        send(tap("l:done"));
+        send(tap("x:0.5"));
+        send(tap(Keyboards.BACK)); // from step 4 back to step 3
+        send(tap("x:1.5"));
+        send(tap("i:n"));
+        send(tap("cv:skip"));
+
+        awaitStatus(User.Status.ACTIVE);
+        Profile p = profileOf();
+        assertThat(p.roles()).containsExactly(RoleCategory.BACKEND, RoleCategory.MOBILE);
+        assertThat(p.yearsExperience()).isEqualTo(1.5);
     }
 
     @Test
@@ -233,6 +271,7 @@ class BotIT {
 
     private void onboardWithoutResume() {
         send(message("/start"));
+        send(tap("go:setup"));
         send(tap("r:backend"));
         send(tap("r:done"));
         send(tap("l:blr"));
