@@ -8,7 +8,7 @@ EarlyBird sends you a Telegram alert within minutes of a matching job going live
 
 ## How it works
 
-1. **Poll:** every 3 minutes, EarlyBird checks 342 companies' Greenhouse, Lever, Ashby and Keka job boards for new postings (Keka boards every 10 minutes).
+1. **Poll:** EarlyBird checks 342 companies' Greenhouse, Lever, Ashby and Keka job boards for new postings. Boards that recently posted an India or remote job are checked every 3 minutes, and the rest every 10 to 30 minutes, within an hourly budget that keeps the app inside Render's free bandwidth (see [Scheduling](#scheduling-and-maintenance)).
 2. **Tag:** Gemini reads each new posting and extracts role, seniority, years of experience, location, work mode and skills.
 3. **Match:** each posting is scored against every user's roles, locations, experience and skills.
 4. **Alert:** good matches go out on Telegram at once, with **Apply** and feedback buttons; the rest arrive in a daily digest at 20:00 IST.
@@ -154,7 +154,7 @@ Read-only, no login, no JavaScript. Times are shown in IST.
 
 | Endpoint | When (QStash schedule) | Does |
 |---|---|---|
-| `POST /internal/tick` | every 3 minutes | checks boards that are due, then runs the outbox relay |
+| `POST /internal/tick` | every 3 minutes | plans check intervals, checks boards that are due (at most 300), then runs the outbox relay |
 | `POST /internal/digest` | 20:00 IST | sends the daily digests |
 | `POST /internal/maintenance` | 03:30 IST | retention cleanup, re-enables disabled boards that answer again |
 
@@ -162,6 +162,7 @@ Read-only, no login, no JavaScript. Times are shown in IST.
 - **202 at once, work in the background.** A valid call takes the job's lock and answers `202` with `started`, or `skipped` if the previous run still holds the lock. Overlapping ticks can't happen.
 - **Locks:** Redis `SET NX PX`, released only by its owner. When Redis is off or down, a Postgres advisory lock takes over; Postgres frees it if the process dies.
 - **Locally** (`SCHEDULER_MODE=internal`), the same jobs run on timers inside the app, through the same locks.
+- **Check intervals follow the jobs (issue #18).** Render's free plan includes 5 GB of outbound traffic a month, and database queries and API calls count. Checking all 342 boards every 3 minutes measured ~7 MB/h (~5.2 GB/month) for about one new job an hour. So at the start of every tick, boards with a live India or remote job in the last 7 days keep their fastest interval (3 minutes, Keka 10), and the rest are checked every 10 minutes, or less often down to every 30 when `POLLER_CHECKS_PER_HOUR` (default 3,000, ~2.9 GB/month) needs it. `ADAPTIVE_SCHEDULING=false` checks every board at its fastest interval.
 - **Failing boards back off:** the n-th failure in a row waits 3 × 2^(n−1) minutes, at most an hour. The 20th disables the board and tells the admin; maintenance re-enables it if it answers again.
 - **Admin notices** also cover 3 failed ticks in a row, and more than 20% of boards failing.
 - **Retention:** closed postings after 60 days, alerts after 180, processed events after 7, Telegram updates after 2, ticks after 30, and untagged descriptions after 7.
@@ -199,6 +200,7 @@ Read-only, no login, no JavaScript. Times are shown in IST.
 | 2026-11-27 | Tick with 124 of 130 boards unchanged | 25.6 s; 3 new postings, 62 closed | Same |
 | 2026-11-27 | Website against the dev database | All pages 200; largest 22 KB before gzip; API numbers matched independent SQL (130 boards, 582 postings in 24 h, per-day counts, top companies) | Laptop, web role only |
 | 2026-11-27 | Kafka unreachable at startup | App started (14.6 s), health `DEGRADED`, readiness `UP`, one log line per outage | Laptop, Kafka pointed at a closed port |
+| 2026-11-29 | Outbound bandwidth, every board every 3 minutes | ~7 MB/h (~5.2 GB/month, over the 5 GB free allowance): ~5,550 board checks/h at ~1.3 KB each, finding ~1 new job/h; 18 of 342 boards had a live India or remote job in the last week | Production: Render Metrics + the `ticks` table |
 
 Production figures (Render, 0.1 CPU / 512 MB) will be added in Block 8.
 

@@ -483,3 +483,52 @@ One section per build block: what was built, why, the alternatives, what breaks 
 3. **"How does the site cope with traffic on a free instance?"**
    - The data behind every page is cached for 60 s, so the database sees at most a few queries a minute regardless of visitors.
    - Pages are small and gzipped (the biggest is ~22 KB raw), with no fonts, images or scripts to load.
+
+## Issue #18 — Checking boards within Render's free bandwidth (2026-11-29)
+
+### What was built
+- **The problem, measured in production:** Render's free plan includes 5 GB of outbound traffic a month, and going over suspends the service until the month ends. Outbound counts everything the service sends: database queries to Supabase and requests to the job-board APIs, not only web pages.
+  - Render's Metrics page showed ~7 MB/h of outbound traffic, steady.
+  - The `ticks` table showed ~5,550 board checks an hour, so each check costs ~1.3 KB.
+  - Projected: ~5.2 GB in a 31-day month, over the limit.
+  - Those 5,550 checks found about **one** new job an hour, and only 18 of 342 boards had a live India or remote job in the last week.
+- **`CheckPlanner`**, run at the start of every tick:
+  - **Hot** boards (a non-baseline India or remote posting first seen in the last 7 days) keep their source's fastest interval: 3 minutes, Keka 10.
+  - **Quiet** boards are checked every 10 minutes, or less often down to every 30 when the budget needs it.
+  - Hot boards may use at most 60% of the hourly budget (`POLLER_CHECKS_PER_HOUR`, default 3,000 ≈ 2.9 GB/month). Past that they slow down too.
+  - When a board's interval gets shorter, its next check moves forward, so a board that just turned hot isn't stuck waiting out its old 10-minute slot. A failing board keeps its backoff.
+- **A per-tick cap** of 300 due boards, longest-waiting first, so a backlog spreads over a few ticks instead of making one tick run for minutes.
+- **The result:** ~2,300 checks an hour instead of ~5,550, about 2.2 GB a month, with the same 3-minute latency for the boards that actually post India jobs.
+
+### Why this design
+- **Measure first.** My first estimate, from reasoning about the queries, was ~0.8 GB a day, five times too high. The real number came from Render's metrics and the `ticks` table. With ETags most checks are `304 Not Modified`, so a check costs a request plus one small `UPDATE`. The cost is per check, not per job, so the lever is **how many checks**, not how much each one sends.
+- **Follow the jobs.** New postings are rare and cluster on a few boards. A board that posted an India job this week is likely to post another, so it earns the fast lane.
+- **A budget, not fixed numbers.** Discovery will add ~600 boards. The planner divides the remaining budget among quiet boards, so adding boards slows the quiet ones automatically instead of breaking the bandwidth limit.
+- **The spec already allowed for it.** Section 3.6 described adaptive intervals behind `ADAPTIVE_SCHEDULING=false`. The default flipped to `true` because production needs it, with a dated note in the spec.
+- **Pure arithmetic, tested on its own.** `CheckPlanner.plan()` is a static function over (board, source, hot) rows. The unit tests replay production's real mix (18 hot, 324 quiet) and the post-discovery mix.
+
+### Alternatives considered
+| Option | Why not |
+|---|---|
+| Every board every 10 minutes | Simple, but the boards that post India jobs lose speed, and ~940 boards after discovery would still exceed 5 GB |
+| Fingerprint each listing to skip database writes | Saves little: with ETags almost every check is already a 304 plus one tiny `UPDATE` |
+| Tick less often (QStash every 10 minutes) | Hot boards could never be faster than the tick. The tick itself is cheap when nothing is due, and the 3-minute call keeps the free instance awake (Render sleeps it after 15 idle minutes) |
+| Pay for bandwidth | Against the project's free-only rule, and needs a card on file |
+| Move polling to GitHub Actions | Scheduled workflows run late by minutes to hours, which defeats "early" alerts |
+
+### What breaks first
+- **At 10× boards (~3,400):** at 3,000 checks an hour, quiet boards hit the 30-minute cap and the plan goes over budget. The planner logs a warning. The fix is to drop boards that never post India jobs, or to raise the budget once traffic per check is lower.
+- **At 100×:** one 0.1-CPU instance can't do it. Polling would move to a separate worker with its own bandwidth (for example, a free VM), or push-based sources (webhooks) where platforms offer them.
+
+### Likely interview questions
+1. **"How did you find out you'd exceed the bandwidth limit?"**
+   - Render's Metrics page gave outbound bytes per hour; the `ticks` table gave board checks per hour. Dividing gives ~1.3 KB per check.
+   - My earlier estimate was five times too high, which is why the design rests on the measured number.
+2. **"Why not just check everything every 10 minutes?"**
+   - The cost is per check, and most checks find nothing.
+   - Spending the budget where jobs actually appear keeps 3-minute latency where it matters, at less than half the traffic.
+   - A budget also absorbs growth: more boards slow the quiet ones, not the limit.
+3. **"A quiet board suddenly posts an India job. How fast do users hear about it?"**
+   - The job is found at that board's next check, at most 10 minutes later (up to 30 if the budget is tight).
+   - The board turns hot at the next tick, and its next check moves forward to 3 minutes, so any follow-up postings are found quickly.
+   - The alert itself still goes out within seconds of the job being found.

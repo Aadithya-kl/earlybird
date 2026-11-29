@@ -57,7 +57,7 @@ Hard constraints:
 
 | Metric | Target |
 |---|---|
-| Board check interval | Every 3 minutes, for every enabled board |
+| Board check interval | Every 3 minutes, for every enabled board. *Changed on 2026-11-29 (issue #18): every 3 minutes for boards with a live India or remote job in the last 7 days; others every 10–30 minutes within an hourly check budget, because checking every board every 3 minutes measured ~5.2 GB/month of Render's 5 GB outbound allowance.* |
 | Detection → alert sent ("delivery lag") | p95 ≤ 60 s |
 | Posting published → alert sent (only where the source gives a reliable publish time) | p95 ≤ 4 min |
 | Duplicate alerts | Zero, enforced by database constraints |
@@ -207,7 +207,7 @@ One `JobSource` implementation per source.
   4. Suspicious-empty guard: if a board that had 5 or more jobs suddenly returns 0, close nothing and count it as a failure, unless it happens 3 checks in a row.
 - **Reposts:** `content_hash = sha256(lower(company) | lower(title) | normalized location | first 1,000 chars of plain description)`. If the same hash was seen in the last 30 days under a different ID, set `is_repost = true` and don't alert.
 - **Seed list:** `src/main/resources/boards/seed-boards.csv` (`source,token,domain,company`; the domain was added for logos in issue #10) with about 150 companies that hire in India or remote, loaded idempotently at startup. Add a `validate-boards` command (for example `java -jar app.jar --validate-boards`, which runs without starting the web server). It calls each board and writes a report; drop invalid tokens. Target at least 120 valid boards.
-- **Scheduling:** v1 checks every enabled board on every tick. Adaptive intervals (busy boards every 3 minutes, quiet ones up to every 30 minutes) exist behind `ADAPTIVE_SCHEDULING=false`, for when there are thousands of boards.
+- **Scheduling:** v1 checks every enabled board on every tick. Adaptive intervals (busy boards every 3 minutes, quiet ones up to every 30 minutes) exist behind `ADAPTIVE_SCHEDULING=false`, for when there are thousands of boards. *Changed on 2026-11-29 (issue #18): adaptive scheduling is on by default. Production measured ~7 MB/h of outbound traffic (~1.3 KB per check: the API request plus the database writes), which would exceed Render's 5 GB/month. At the start of every tick, boards with a live (non-baseline) India or remote posting first seen in the last 7 days keep their source's fastest interval (3 minutes; Keka 10). The others are checked every 10 minutes, or less often down to every 30 when the hourly budget `POLLER_CHECKS_PER_HOUR` (default 3,000) needs it. Hot boards may take at most 60% of the budget. A board whose interval shortens has its next check moved forward. A tick checks at most 300 due boards, longest-waiting first.*
 - **Copyright:** store a description only until it's tagged, never display full descriptions, and always link to the original posting.
 
 ### 3.7 Tagging jobs with Gemini (enricher)
@@ -429,7 +429,8 @@ Settings:
 | `PREP_LINK_TEMPLATE` | `https://<ai-mock-interview>/dashboard?role={title}&company={company}&skills={skills}` | Optional; the button is hidden if empty |
 | `ALERT_DEFAULT_MIN_SCORE`, `ALERT_DEFAULT_DAILY_CAP` | `55`, `10` | |
 | `TELEGRAM_GLOBAL_RATE_PER_SEC` | `25` | |
-| `ADAPTIVE_SCHEDULING` | `false` | |
+| `ADAPTIVE_SCHEDULING` | `true` | *Default changed from `false` on 2026-11-29 (issue #18)* |
+| `POLLER_CHECKS_PER_HOUR` | `3000` | Hourly board-check budget for adaptive scheduling (issue #18); ~1.3 KB of outbound traffic per check |
 | `METRICS_TOKEN` | | Protects `/actuator/prometheus` |
 | `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_EXPORTER_OTLP_HEADERS` | | Optional push to Grafana Cloud |
 
@@ -613,7 +614,7 @@ Also write `docs/runbook.md`, covering: Kafka powered off (power it on in Aiven,
 **Day 1**
 - Live site in Render Singapore: `/`, `/live`, `/stats`, `/privacy` and `/status` all work.
 - The production bot works end to end from a phone: onboarding, resume upload, the "recent matches" backfill, alerts with buttons, feedback, `/pause` and `/delete`.
-- At least 100 valid boards are checked every 3 minutes, and postings show up on `/live`.
+- At least 100 valid boards are checked every 3 minutes, and postings show up on `/live`. *(Since issue #18, only boards with recent India or remote jobs are checked every 3 minutes; see section 3.6.)*
 - A real alert has been received. Duplicates are impossible (database constraint plus test).
 - CI is green (unit + Testcontainers + image build) and the deploy pipeline works.
 - No secrets in the repo; `.env.example` is complete; the README has live links and explains how to run locally without Docker.
