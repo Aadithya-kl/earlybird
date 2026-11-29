@@ -6,13 +6,16 @@ package io.github.yuvrajtiwary.earlybird.telegram;
  * large link preview above the text.
  *
  * <p>Cards go on the main screens: welcome, the setup step in progress, "all set", skills, preferences, /jobs,
- * /stats, /help and the evening digest. A setup step that has been answered shrinks to its one-line summary without
- * the card, so only the current step stands out. Short notices stay plain text.
+ * /stats, /help and the evening digest. During setup each step's card replaces the last in one message (issue #45).
+ * Short notices stay plain text.
  */
 public final class Cards {
 
-    /** Bump when any PNG changes: Telegram caches each preview URL, so a new URL is the only way to refresh it. */
-    static final int VERSION = 1;
+    /**
+     * Bump when any PNG changes: Telegram caches each preview URL, so a new URL is the only way to refresh it.
+     * 2: the alpenglow look (issue #47).
+     */
+    static final int VERSION = 2;
 
     public enum Card {
         WELCOME("welcome"),
