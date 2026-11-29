@@ -47,6 +47,13 @@ class TelegramConfig {
                 telegram.globalRatePerSec());
     }
 
+    /** Header cards above the bot's own messages and the digest (issue #20). */
+    @Bean
+    @ConditionalOnRole({Role.BOT, Role.NOTIFIER})
+    Cards cards(EarlyBirdProperties properties) {
+        return new Cards(properties.publicBaseUrl().toString());
+    }
+
     @Configuration(proxyBeanMethods = false)
     @ConditionalOnRole(Role.BOT)
     static class BotBeans {
@@ -58,14 +65,14 @@ class TelegramConfig {
 
         @Bean
         ProfileFlows profileFlows(TelegramApi api, UserRepository users, SessionStore sessions,
-                ProfileService profiles, Clock clock, ObjectProvider<RecentMatches> recentMatches) {
-            return new ProfileFlows(api, users, sessions, profiles, clock, recentMatches);
+                ProfileService profiles, Clock clock, ObjectProvider<RecentMatches> recentMatches, Cards cards) {
+            return new ProfileFlows(api, users, sessions, profiles, clock, recentMatches, cards);
         }
 
         @Bean
         ResumeUpload resumeUpload(TelegramApi api, SessionStore sessions, ProfileService profiles,
-                ResumeAnalyzer analyzer, ProfileFlows flows) {
-            return new ResumeUpload(api, sessions, profiles, analyzer, flows);
+                ResumeAnalyzer analyzer, ProfileFlows flows, Cards cards) {
+            return new ResumeUpload(api, sessions, profiles, analyzer, flows, cards);
         }
 
         @Bean
@@ -78,9 +85,9 @@ class TelegramConfig {
         @Bean
         Bot bot(TelegramApi api, UserRepository users, AlertRepository alerts, SessionStore sessions,
                 ProfileService profiles, ProfileFlows flows, ResumeUpload resume, AdminCommands admin,
-                RateLimiter rateLimiter, Clock clock, EarlyBirdProperties properties) {
+                RateLimiter rateLimiter, Clock clock, EarlyBirdProperties properties, Cards cards) {
             return new Bot(api, users, alerts, sessions, profiles, flows, resume, admin, rateLimiter, clock,
-                    properties.telegram().adminChatId());
+                    properties.telegram().adminChatId(), cards);
         }
 
         @Bean(destroyMethod = "close")

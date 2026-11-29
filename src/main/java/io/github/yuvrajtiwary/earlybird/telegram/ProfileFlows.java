@@ -9,6 +9,7 @@ import io.github.yuvrajtiwary.earlybird.profiles.LocationChoice;
 import io.github.yuvrajtiwary.earlybird.profiles.ProfileService;
 import io.github.yuvrajtiwary.earlybird.telegram.Session.Draft;
 import io.github.yuvrajtiwary.earlybird.telegram.Session.State;
+import io.github.yuvrajtiwary.earlybird.telegram.Cards.Card;
 import io.github.yuvrajtiwary.earlybird.telegram.api.CallbackQuery;
 import io.github.yuvrajtiwary.earlybird.telegram.api.TelegramApi;
 import io.github.yuvrajtiwary.earlybird.telegram.api.TgUser;
@@ -33,10 +34,12 @@ class ProfileFlows {
     private final ProfileService profiles;
     private final Clock clock;
     private final ObjectProvider<RecentMatches> recentMatches;
+    private final Cards cards;
 
     ProfileFlows(TelegramApi api, UserRepository users, SessionStore sessions, ProfileService profiles, Clock clock,
-            ObjectProvider<RecentMatches> recentMatches) {
+            ObjectProvider<RecentMatches> recentMatches, Cards cards) {
         this.api = api;
+        this.cards = cards;
         this.users = users;
         this.sessions = sessions;
         this.profiles = profiles;
@@ -72,13 +75,13 @@ class ProfileFlows {
         }
         Session session = sessions.load(user.id());
         if (onboarded(user) && !session.state().onboarding()) {
-            profiles.find(user.id()).ifPresent(p -> api.sendMessage(chatId, Texts.alertsOn(p), null));
+            profiles.find(user.id()).ifPresent(p -> api.sendMessage(chatId, Texts.alertsOn(p), null, cards.url(Card.ALL_SET)));
             return;
         }
         if (!session.state().onboarding()) {
             session = new Session(State.ONBOARDING_ROLES, Draft.empty());
             sessions.save(user.id(), session);
-            api.sendMessage(chatId, Texts.welcome(from.firstName()), null);
+            api.sendMessage(chatId, Texts.welcome(from.firstName()), null, cards.url(Card.WELCOME));
         }
         sendStep(chatId, session);
     }
@@ -87,11 +90,11 @@ class ProfileFlows {
     private void sendStep(long chatId, Session session) {
         Draft d = session.draft();
         switch (session.state()) {
-            case ONBOARDING_ROLES -> api.sendMessage(chatId, Texts.stepRoles(), Keyboards.roles(roles(d)));
-            case ONBOARDING_LOCATIONS -> api.sendMessage(chatId, Texts.stepLocations(), Keyboards.locations(locations(d)));
-            case ONBOARDING_EXPERIENCE -> api.sendMessage(chatId, Texts.stepExperience(), Keyboards.experience());
-            case ONBOARDING_INTERNSHIPS -> api.sendMessage(chatId, Texts.stepInternships(), Keyboards.internships());
-            case ONBOARDING_RESUME -> api.sendMessage(chatId, Texts.stepResume(), Keyboards.skipResume());
+            case ONBOARDING_ROLES -> api.sendMessage(chatId, Texts.stepRoles(), Keyboards.roles(roles(d)), cards.url(Card.ROLES));
+            case ONBOARDING_LOCATIONS -> api.sendMessage(chatId, Texts.stepLocations(), Keyboards.locations(locations(d)), cards.url(Card.LOCATIONS));
+            case ONBOARDING_EXPERIENCE -> api.sendMessage(chatId, Texts.stepExperience(), Keyboards.experience(), cards.url(Card.EXPERIENCE));
+            case ONBOARDING_INTERNSHIPS -> api.sendMessage(chatId, Texts.stepInternships(), Keyboards.internships(), cards.url(Card.INTERNSHIPS));
+            case ONBOARDING_RESUME -> api.sendMessage(chatId, Texts.stepResume(), Keyboards.skipResume(), cards.url(Card.RESUME));
             default -> { }
         }
     }
@@ -139,14 +142,14 @@ class ProfileFlows {
             Session next = session.with(State.ONBOARDING_LOCATIONS);
             sessions.save(user.id(), next);
             api.editMessageText(chatId, messageId, done(Texts.stepRoles(), Texts.roles(roles(next.draft()))), null);
-            api.sendMessage(chatId, Texts.stepLocations(), Keyboards.locations(locations(next.draft())));
+            api.sendMessage(chatId, Texts.stepLocations(), Keyboards.locations(locations(next.draft())), cards.url(Card.LOCATIONS));
             return null;
         }
         Profile p = current(user);
         Profile saved = profiles.saveAnswers(user.id(), roles(session.draft()), ProfileService.locations(p),
                 p.yearsExperience(), p.includeInternships());
         sessions.save(user.id(), Session.idle());
-        api.editMessageText(chatId, messageId, Texts.prefs(saved), Keyboards.prefsMenu());
+        api.editMessageText(chatId, messageId, Texts.prefs(saved), Keyboards.prefsMenu(), cards.url(Card.PREFS));
         sendRecentMatches(user);
         return "Saved.";
     }
@@ -172,14 +175,14 @@ class ProfileFlows {
             sessions.save(user.id(), next);
             api.editMessageText(chatId, messageId,
                     done(Texts.stepLocations(), Texts.locations(locations(next.draft()))), null);
-            api.sendMessage(chatId, Texts.stepExperience(), Keyboards.experience());
+            api.sendMessage(chatId, Texts.stepExperience(), Keyboards.experience(), cards.url(Card.EXPERIENCE));
             return null;
         }
         Profile p = current(user);
         Profile saved = profiles.saveAnswers(user.id(), p.roles(), locations(session.draft()), p.yearsExperience(),
                 p.includeInternships());
         sessions.save(user.id(), Session.idle());
-        api.editMessageText(chatId, messageId, Texts.prefs(saved), Keyboards.prefsMenu());
+        api.editMessageText(chatId, messageId, Texts.prefs(saved), Keyboards.prefsMenu(), cards.url(Card.PREFS));
         sendRecentMatches(user);
         return "Saved.";
     }
@@ -194,7 +197,7 @@ class ProfileFlows {
             Session next = new Session(State.ONBOARDING_INTERNSHIPS, session.draft().withYears(years));
             sessions.save(user.id(), next);
             api.editMessageText(chatId, messageId, done(Texts.stepExperience(), choice.get().label()), null);
-            api.sendMessage(chatId, Texts.stepInternships(), Keyboards.internships());
+            api.sendMessage(chatId, Texts.stepInternships(), Keyboards.internships(), cards.url(Card.INTERNSHIPS));
             return null;
         }
         String toast = profileChange(user, chatId, messageId, p -> profiles.saveAnswers(user.id(), p.roles(),
@@ -212,7 +215,7 @@ class ProfileFlows {
             profiles.saveAnswers(user.id(), roles(d), locations(d), d.years() == null ? 0 : d.years(), include);
             sessions.save(user.id(), new Session(State.ONBOARDING_RESUME, d));
             api.editMessageText(chatId, messageId, done(Texts.stepInternships(), include ? "Yes" : "No"), null);
-            api.sendMessage(chatId, Texts.stepResume(), Keyboards.skipResume());
+            api.sendMessage(chatId, Texts.stepResume(), Keyboards.skipResume(), cards.url(Card.RESUME));
             return null;
         }
         String toast = profileChange(user, chatId, messageId, p -> profiles.saveAnswers(user.id(), p.roles(),
@@ -240,7 +243,7 @@ class ProfileFlows {
     // ----------------------------------------------------------------------------------------- /prefs
 
     void showPrefs(User user, long chatId) {
-        profiles.find(user.id()).ifPresent(p -> api.sendMessage(chatId, Texts.prefs(p), Keyboards.prefsMenu()));
+        profiles.find(user.id()).ifPresent(p -> api.sendMessage(chatId, Texts.prefs(p), Keyboards.prefsMenu(), cards.url(Card.PREFS)));
     }
 
     private String prefsTapped(User user, String item, long chatId, long messageId) {
@@ -252,19 +255,19 @@ class ProfileFlows {
             case "roles" -> {
                 List<String> codes = p.roles().stream().map(Labels::code).toList();
                 sessions.save(user.id(), new Session(State.EDIT_ROLES, new Draft(codes, List.of(), null, null)));
-                api.editMessageText(chatId, messageId, Texts.editRoles(), Keyboards.roles(p.roles()));
+                api.editMessageText(chatId, messageId, Texts.editRoles(), Keyboards.roles(p.roles()), cards.url(Card.PREFS));
             }
             case "locs" -> {
                 List<LocationChoice> current = ProfileService.locations(p);
                 List<String> codes = current.stream().map(LocationChoice::code).toList();
                 sessions.save(user.id(), new Session(State.EDIT_LOCATIONS, new Draft(List.of(), codes, null, null)));
-                api.editMessageText(chatId, messageId, Texts.editLocations(), Keyboards.locations(current));
+                api.editMessageText(chatId, messageId, Texts.editLocations(), Keyboards.locations(current), cards.url(Card.PREFS));
             }
-            case "exp" -> api.editMessageText(chatId, messageId, Texts.editExperience(), Keyboards.experience());
-            case "intern" -> api.editMessageText(chatId, messageId, Texts.editInternships(), Keyboards.internships());
-            case "score" -> api.editMessageText(chatId, messageId, Texts.minScorePrompt(), Keyboards.minScore(p.minScore()));
-            case "cap" -> api.editMessageText(chatId, messageId, Texts.dailyCapPrompt(), Keyboards.dailyCap(p.dailyCap()));
-            case "back" -> api.editMessageText(chatId, messageId, Texts.prefs(p), Keyboards.prefsMenu());
+            case "exp" -> api.editMessageText(chatId, messageId, Texts.editExperience(), Keyboards.experience(), cards.url(Card.PREFS));
+            case "intern" -> api.editMessageText(chatId, messageId, Texts.editInternships(), Keyboards.internships(), cards.url(Card.PREFS));
+            case "score" -> api.editMessageText(chatId, messageId, Texts.minScorePrompt(), Keyboards.minScore(p.minScore()), cards.url(Card.PREFS));
+            case "cap" -> api.editMessageText(chatId, messageId, Texts.dailyCapPrompt(), Keyboards.dailyCap(p.dailyCap()), cards.url(Card.PREFS));
+            case "back" -> api.editMessageText(chatId, messageId, Texts.prefs(p), Keyboards.prefsMenu(), cards.url(Card.PREFS));
             default -> {
                 return STALE;
             }
@@ -278,7 +281,7 @@ class ProfileFlows {
         }
         Profile saved = change.apply(current(user));
         sessions.save(user.id(), Session.idle());
-        api.editMessageText(chatId, messageId, Texts.prefs(saved), Keyboards.prefsMenu());
+        api.editMessageText(chatId, messageId, Texts.prefs(saved), Keyboards.prefsMenu(), cards.url(Card.PREFS));
         return "Saved.";
     }
 
@@ -288,7 +291,7 @@ class ProfileFlows {
     void finish(User user, long chatId) {
         users.activate(user.id(), clock.instant());
         sessions.save(user.id(), Session.idle());
-        profiles.find(user.id()).ifPresent(p -> api.sendMessage(chatId, Texts.alertsOn(p), null));
+        profiles.find(user.id()).ifPresent(p -> api.sendMessage(chatId, Texts.alertsOn(p), null, cards.url(Card.ALL_SET)));
         sendRecentMatches(user);
     }
 

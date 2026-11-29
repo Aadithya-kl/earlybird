@@ -33,9 +33,12 @@ public class DigestService {
     private final RateLimiter perChat;
     private final AlertFormatter formatter;
     private final Clock clock;
+    private final String cardUrl;
 
+    /** @param cardUrl the "evening digest" header card shown above the message (issue #20), or null for none */
     public DigestService(AlertRepository alerts, UserRepository users, TelegramApi telegram, RateLimiter perChat,
-            AlertFormatter formatter, Clock clock) {
+            AlertFormatter formatter, Clock clock, String cardUrl) {
+        this.cardUrl = cardUrl;
         this.alerts = alerts;
         this.users = users;
         this.telegram = telegram;
@@ -56,7 +59,7 @@ public class DigestService {
             long chatId = top.getFirst().chatId();
             try {
                 perChat.acquire("chat:" + chatId, Notifier.PER_CHAT);
-                telegram.sendMessage(chatId, formatter.digest(top), null);
+                telegram.sendMessage(chatId, formatter.digest(top), null, cardUrl);
                 alerts.markSentMany(top.stream().map(DigestItem::alertId).toList(), clock.instant());
                 alerts.markSkippedMany(rest);
                 sent++;
