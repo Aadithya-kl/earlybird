@@ -15,6 +15,8 @@ for it. See [CONTRIBUTING.md](CONTRIBUTING.md#versions-and-the-changelog).
 ## [Unreleased]
 
 ### Added
+- `/status` shows the running version and links the short commit hash to GitHub when build metadata is available
+  ([#26](https://github.com/yuvrajtiwary-bitmesraece/earlybird/issues/26)).
 - The bot has a profile photo, a short description for its profile page and shared links, and a description in an
   empty chat, so it no longer looks blank before Start
   ([#41](https://github.com/yuvrajtiwary-bitmesraece/earlybird/issues/41)).
