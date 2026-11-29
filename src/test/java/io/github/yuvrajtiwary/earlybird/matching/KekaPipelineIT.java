@@ -26,6 +26,9 @@ class KekaPipelineIT extends PipelineFixtures {
 
     @Test
     void aNewKekaJobIsCheckedEveryTenMinutesAndReachesAMatchingUser() {
+        // Other classes' open postings still waiting to be tagged would be drained below and alerted to this user
+        // too; only ours should reach them (as in CatchUpIT).
+        jdbc.sql("update postings set closed_at = now() where closed_at is null").update();
         User keen = activeUser(55);
         String tenant = "keka" + UUID.randomUUID().toString().substring(0, 8);
         boards.insertIfAbsent(Source.KEKA, tenant, "Keka Co " + tenant);
