@@ -31,8 +31,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.info.BuildProperties;
 import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 
 /**
  * Block 7 "done when": the pages render and the numbers match the database. The statistics are checked against
@@ -40,13 +38,6 @@ import org.springframework.test.context.DynamicPropertySource;
  */
 @IntegrationTest
 class WebIT {
-
-    private static final String BUILD_COMMIT = "0123456789abcdef0123456789abcdef01234567";
-
-    @DynamicPropertySource
-    static void buildMetadata(DynamicPropertyRegistry registry) {
-        registry.add("info.app.commit", () -> BUILD_COMMIT);
-    }
 
     @Autowired ObjectProvider<BuildProperties> buildProperties;
     @Autowired PublicStatsRepository stats;
@@ -176,11 +167,11 @@ class WebIT {
         assertThat(get("/").body()).contains("boards checked", "https://t.me/EarlyBirdTestBot");
         assertThat(get("/stats").body()).contains("<svg").containsPattern("(<rect[^>]*class=\"bar[^\"]*\"[^>]*>[\\s\\S]*?){28}");
         HttpResponse<String> status = get("/status");
-        assertThat(status.body()).contains("Database", "OK", "not used (in-process event bus)", "0123456",
-                "https://github.com/yuvrajtiwary-bitmesraece/earlybird/commit/" + BUILD_COMMIT);
+        assertThat(status.body()).contains("Database", "OK", "not used (in-process event bus)")
+                .doesNotContain(WebController.GITHUB + "/commit/");
         BuildProperties build = buildProperties.getIfAvailable();
         if (build != null) {
-            assertThat(status.body()).contains(build.getVersion());
+            assertThat(status.body()).contains("Version", build.getVersion());
         }
     }
 

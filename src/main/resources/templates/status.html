@@ -13,7 +13,7 @@
     <tr><td>Gemini budget</td><td th:text="${status.gemini()}">400 of 400 calls left today</td></tr>
   </table>
   <p class="muted" th:if="${buildVersion != null or buildCommit != null}">
-    Version <span th:if="${buildVersion != null}" th:text="${buildVersion}">1.2.0</span>
+    <span th:if="${buildVersion != null}">Version <span th:text="${buildVersion}">1.2.0</span></span>
     <span th:if="${buildVersion != null and buildCommit != null}"> · </span>
     <span th:if="${buildCommit != null}">commit <a th:href="${buildCommitUrl}" th:text="${buildCommit}">abcdef0</a></span>
   </p>

@@ -68,14 +68,17 @@ class WebController {
     String status(Model model) {
         model.addAttribute("status", data.status());
         BuildProperties build = buildProperties.getIfAvailable();
-        if (build != null && build.getVersion() != null && !build.getVersion().isBlank()) {
-            model.addAttribute("buildVersion", build.getVersion());
+        addBuildMetadata(model, build == null ? null : build.getVersion(), environment.getProperty("info.app.commit"));
+        return "status";
+    }
+
+    static void addBuildMetadata(Model model, String version, String commit) {
+        if (version != null && !version.isBlank()) {
+            model.addAttribute("buildVersion", version);
         }
-        String commit = environment.getProperty("info.app.commit");
         if (commit != null && commit.matches("(?i)[0-9a-f]{7,40}")) {
-            model.addAttribute("buildCommit", commit.substring(0, Math.min(7, commit.length())));
+            model.addAttribute("buildCommit", commit.substring(0, 7));
             model.addAttribute("buildCommitUrl", GITHUB + "/commit/" + commit);
         }
-        return "status";
     }
 }
