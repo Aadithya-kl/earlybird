@@ -10,9 +10,12 @@ import io.github.yuvrajtiwary.earlybird.persistence.PostingTags.Seniority;
 import io.github.yuvrajtiwary.earlybird.persistence.PostingTags.Tagger;
 import io.github.yuvrajtiwary.earlybird.persistence.PostingTags.WorkMode;
 import io.github.yuvrajtiwary.earlybird.support.IntegrationTest;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -338,5 +341,78 @@ class RepositoriesIT {
         boards.recordNotModified(board.id(), checked); // next check at 10:03:05
         assertThat(boards.findDue(Instant.parse("2026-11-27T10:03:00Z"))).extracting(Board::id).contains(board.id());
         assertThat(boards.findDue(Instant.parse("2026-11-27T10:02:00Z"))).extracting(Board::id).doesNotContain(board.id());
+    }
+
+    private void posting(Board board, String location, Instant firstSeen, boolean baseline) {
+        var posting = new Posting(Ids.newId(), board.id(), board.source(), "ext-" + UUID.randomUUID(),
+                "https://boards.example.com/jobs/2", "Backend Engineer", "ExampleCo", location, List.of(), null,
+                firstSeen, firstSeen, 0, null, "hash-" + UUID.randomUUID(), null, false, null, baseline);
+        assertThat(postings.insertIfAbsent(posting)).isTrue();
+    }
+
+    /** Issue #18: a board is hot only with a live India or remote job first seen in the window. */
+    @Test
+    void aBoardIsHotOnlyWithALiveIndiaOrRemoteJobFromTheWindow() {
+        Instant now = Instant.now();
+        Board live = newBoard();
+        Board baselineOnly = newBoard();
+        Board abroad = newBoard();
+        Board old = newBoard();
+        Board empty = newBoard();
+        posting(live, "Bengaluru, India", now.minus(Duration.ofDays(1)), false);
+        posting(baselineOnly, "Pune, India", now, true);
+        posting(abroad, "Austin, TX", now, false);
+        posting(old, "Remote", now.minus(Duration.ofDays(8)), false);
+
+        Map<Long, Boolean> hot = boards.heat(now.minus(Duration.ofDays(7)), "(india|pune|bengaluru|remote)").stream()
+                .collect(Collectors.toMap(BoardRepository.Heat::id, BoardRepository.Heat::hot));
+
+        assertThat(hot).containsEntry(live.id(), true)
+                .containsEntry(baselineOnly.id(), false)
+                .containsEntry(abroad.id(), false)
+                .containsEntry(old.id(), false)
+                .containsEntry(empty.id(), false);
+    }
+
+    /** Issue #18: a board that just turned hot is checked sooner; a failing one keeps its backoff. */
+    @Test
+    void aShorterIntervalBringsTheNextCheckForwardUnlessTheBoardIsFailing() {
+        Board quiet = newBoard();
+        Board failing = newBoard();
+        Instant checked = Instant.parse("2026-11-29T08:00:00Z");
+        assertThat(boards.setIntervals(Map.of(quiet.id(), 1200, failing.id(), 1200), checked)).isEqualTo(2);
+        boards.recordNotModified(quiet.id(), checked); // next check 08:20
+        boards.recordFailure(failing.id(), checked, "HTTP 503"); // backs off one interval: 08:20
+
+        assertThat(boards.setIntervals(Map.of(quiet.id(), 180, failing.id(), 180), checked.plusSeconds(60))).isEqualTo(2);
+
+        Board q = boards.findById(quiet.id()).orElseThrow();
+        assertThat(q.checkIntervalS()).isEqualTo(180);
+        assertThat(q.nextCheckAt()).isEqualTo(checked.plusSeconds(180));
+        Board f = boards.findById(failing.id()).orElseThrow();
+        assertThat(f.checkIntervalS()).isEqualTo(180);
+        assertThat(f.nextCheckAt()).as("backoff kept").isEqualTo(checked.plusSeconds(1200));
+
+        // Longer again: the next check stays where it is; the next successful check uses the new interval.
+        assertThat(boards.setIntervals(Map.of(quiet.id(), 600), checked.plusSeconds(120))).isEqualTo(1);
+        assertThat(boards.findById(quiet.id()).orElseThrow().nextCheckAt()).isEqualTo(checked.plusSeconds(180));
+        assertThat(boards.setIntervals(Map.of(quiet.id(), 600), checked.plusSeconds(180))).as("unchanged").isZero();
+
+        boards.setIntervals(Map.of(quiet.id(), 180), checked); // back to the default the other tests' ticks expect
+    }
+
+    /** Issue #18: one tick checks at most so many boards, those waiting longest first. */
+    @Test
+    void dueBoardsAreCappedAndTheLongestWaitingComeFirst() {
+        Instant base = Instant.parse("2000-01-01T00:00:00Z");
+        Board newest = newBoard();
+        Board oldest = newBoard();
+        Board middle = newBoard();
+        boards.recordNotModified(oldest.id(), base);
+        boards.recordNotModified(middle.id(), base.plusSeconds(60));
+        boards.recordNotModified(newest.id(), base.plusSeconds(120));
+
+        assertThat(boards.findDue(Instant.now(), 2)).extracting(Board::id).containsExactly(oldest.id(), middle.id());
+        assertThat(boards.findDue(Instant.now(), 3)).extracting(Board::id).contains(newest.id());
     }
 }

@@ -113,7 +113,10 @@ earlybird:
     mode: ${SCHEDULER_MODE:internal}
     qstash-current-signing-key: ${QSTASH_CURRENT_SIGNING_KEY:}
     qstash-next-signing-key: ${QSTASH_NEXT_SIGNING_KEY:}
-    adaptive: ${ADAPTIVE_SCHEDULING:false}
+    # Issue #18: on by default (the spec says false) because checking every board every 3 minutes would use more
+    # than Render's 5 GB/month outbound allowance. Quiet boards are checked less often, within the hourly budget.
+    adaptive: ${ADAPTIVE_SCHEDULING:true}
+    checks-per-hour: ${POLLER_CHECKS_PER_HOUR:3000}
   alerts:
     default-min-score: ${ALERT_DEFAULT_MIN_SCORE:55}
     default-daily-cap: ${ALERT_DEFAULT_DAILY_CAP:10}

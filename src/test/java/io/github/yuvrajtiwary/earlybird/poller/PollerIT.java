@@ -205,11 +205,12 @@ class PollerIT {
 
         TickService.TickSummary summary = ticks.runTick();
 
-        assertThat(summary.boardsChecked()).isEqualTo(due);
+        int expected = Math.min(due, TickService.MAX_BOARDS_PER_TICK);
+        assertThat(summary.boardsChecked()).isEqualTo(expected);
         assertThat(reload(board).lastSuccessAt()).isNotNull();
         TickRepository.Tick tick = tickRepository.findById(summary.tickId()).orElseThrow();
         assertThat(tick.finishedAt()).isNotNull();
-        assertThat(tick.boardsChecked()).isEqualTo(due);
+        assertThat(tick.boardsChecked()).isEqualTo(expected);
         assertThat(tick.status()).isNotEqualTo(TickRepository.Status.RUNNING);
 
         // Just checked, so not due again until its next slot: an immediate second tick leaves it alone.
