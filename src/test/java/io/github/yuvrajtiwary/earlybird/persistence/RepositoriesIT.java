@@ -9,6 +9,7 @@ import io.github.yuvrajtiwary.earlybird.persistence.PostingTags.RemoteScope;
 import io.github.yuvrajtiwary.earlybird.persistence.PostingTags.Seniority;
 import io.github.yuvrajtiwary.earlybird.persistence.PostingTags.Tagger;
 import io.github.yuvrajtiwary.earlybird.persistence.PostingTags.WorkMode;
+import io.github.yuvrajtiwary.earlybird.poller.CatchUp;
 import io.github.yuvrajtiwary.earlybird.support.IntegrationTest;
 import java.time.Duration;
 import java.time.Instant;
@@ -16,6 +17,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -343,11 +345,28 @@ class RepositoriesIT {
         assertThat(boards.findDue(Instant.parse("2026-11-27T10:02:00Z"))).extracting(Board::id).doesNotContain(board.id());
     }
 
-    private void posting(Board board, String location, Instant firstSeen, boolean baseline) {
+    private Posting posting(Board board, String location, Instant firstSeen, boolean baseline) {
         var posting = new Posting(Ids.newId(), board.id(), board.source(), "ext-" + UUID.randomUUID(),
                 "https://boards.example.com/jobs/2", "Backend Engineer", "ExampleCo", location, List.of(), null,
                 firstSeen, firstSeen, 0, null, "hash-" + UUID.randomUUID(), null, false, null, baseline);
         assertThat(postings.insertIfAbsent(posting)).isTrue();
+        return posting;
+    }
+
+    /** Issue #24: Postgres reads the India pattern as whole words, so Indiana and Indianapolis aren't India. */
+    @Test
+    void indiaLocationsMatchWholeWordsInPostgres() {
+        Instant now = Instant.now();
+        Board board = newBoard();
+        List<UUID> india = Stream.of("Bengaluru, India", "Remote - India", "Pune", "India (Remote)")
+                .map(location -> posting(board, location, now, true).id()).toList();
+        List<UUID> elsewhere = Stream.of("Indianapolis, IN", "Indiana, United States", "Remote - US")
+                .map(location -> posting(board, location, now, true).id()).toList();
+
+        var found = postings.catchUpCandidates(CatchUp.INDIA_LOCATION, now.minus(Duration.ofDays(30)),
+                Integer.MAX_VALUE).stream().map(PostingRepository.CatchUpCandidate::postingId).toList();
+
+        assertThat(found).containsAll(india).doesNotContainAnyElementsOf(elsewhere);
     }
 
     /** Issue #18: a board is hot only with a live India or remote job first seen in the window. */
