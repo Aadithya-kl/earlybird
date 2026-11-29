@@ -15,6 +15,7 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicLong;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 /**
@@ -65,6 +66,7 @@ public class CheckPlanner {
     private final AtomicLong planned = new AtomicLong();
     private volatile String lastSummary = "";
 
+    @Autowired // the other constructor is for unit tests
     public CheckPlanner(BoardRepository boards, EarlyBirdProperties props, MeterRegistry meters) {
         this(boards, props.scheduler().adaptive(), props.scheduler().checksPerHour(), meters);
     }
