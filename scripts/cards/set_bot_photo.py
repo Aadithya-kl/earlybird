@@ -4,7 +4,7 @@ Usage: python -I scripts/cards/set_bot_photo.py <env file> docs/brand/avatar.jpg
 
 Reads only the TELEGRAM_BOT_TOKEN line of the env file, so it works with .env (dev bot) or a prod env file without
 loading anything else. Prints OK, or Telegram's error message; never the token. Telegram wants a JPEG for a static
-profile photo, and keeps the earlier photos in the bot's photo history, so run it only when the photo changes.
+profile photo. Each run replaces the bot's current photo, so run it when the photo changes.
 """
 import json
 import sys
