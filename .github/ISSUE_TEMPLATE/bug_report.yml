@@ -1,0 +1,46 @@
+name: Bug report
+description: Something in the bot, the alerts or the website doesn't work as it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! Please don't paste personal data (your chat id, resume text or contact details).
+        For a security problem, use [private reporting](https://github.com/yuvrajtiwary-bitmesraece/earlybird/security/advisories/new) instead.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you saw, and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Send /jobs to the bot
+        2. ...
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where?
+      options:
+        - The Telegram bot (@EarlyBirdJobsBot)
+        - Job alerts or the evening digest
+        - The website or JSON API
+        - My own copy of EarlyBird
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: For your own copy, the version and commit from /actuator/info.
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or screenshots
+      description: Remove anything personal first.
+      render: text
