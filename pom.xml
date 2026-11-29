@@ -12,7 +12,7 @@
 
     <groupId>io.github.yuvrajtiwary</groupId>
     <artifactId>earlybird</artifactId>
-    <version>0.0.1-SNAPSHOT</version>
+    <version>${revision}</version>
     <name>earlybird</name>
     <description>Telegram alerts within minutes of a matching job going live on a company's careers page.</description>
     <url>https://github.com/yuvrajtiwary-bitmesraece/earlybird</url>
@@ -25,6 +25,9 @@
     </licenses>
 
     <properties>
+        <!-- The release version (SemVer). Bump it, with a CHANGELOG.md section, in a PR that changes what users or
+             operators see; once that PR is deployed, the deploy workflow tags vX.Y.Z and publishes the release. -->
+        <revision>1.1.0</revision>
         <java.version>25</java.version>
         <java-uuid-generator.version>5.2.0</java-uuid-generator.version>
         <jsoup.version>1.24.1</jsoup.version>
@@ -170,6 +173,18 @@
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
+                <executions>
+                    <!-- META-INF/build-info.properties: the version shows on /actuator/info -->
+                    <execution>
+                        <goals>
+                            <goal>build-info</goal>
+                        </goals>
+                        <configuration>
+                            <!-- Reproducible builds pin it to 1980, which would only mislead -->
+                            <time>off</time>
+                        </configuration>
+                    </execution>
+                </executions>
             </plugin>
             <!-- Kafka's zstd compression loads a native library. Since JDK 24 that prints a warning unless the jar
                  grants native access; this manifest entry does, for `java -jar` (Boot keeps it when repackaging). -->

@@ -1,0 +1,39 @@
+name: Watch a company
+description: Suggest a company that hires in India for EarlyBird to watch.
+title: "Watch: "
+labels: [company request]
+body:
+  - type: input
+    id: company
+    attributes:
+      label: Company
+    validations:
+      required: true
+  - type: input
+    id: careers
+    attributes:
+      label: Careers page or job board link
+      placeholder: https://job-boards.greenhouse.io/example
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Job board platform
+      description: The host of the job links usually tells you (greenhouse.io, lever.co, ashbyhq.com, keka.com).
+      options:
+        - Greenhouse
+        - Lever
+        - Ashby
+        - Keka
+        - Something else
+        - I don't know
+    validations:
+      required: true
+  - type: checkboxes
+    id: india
+    attributes:
+      label: Hiring in India
+      options:
+        - label: It has open tech roles in India, or remote roles open to India.
+          required: true

@@ -1,10 +1,13 @@
 # EarlyBird
 
 [![CI](https://github.com/yuvrajtiwary-bitmesraece/earlybird/actions/workflows/ci.yml/badge.svg)](https://github.com/yuvrajtiwary-bitmesraece/earlybird/actions/workflows/ci.yml)
+[![Deploy](https://github.com/yuvrajtiwary-bitmesraece/earlybird/actions/workflows/deploy.yml/badge.svg)](https://github.com/yuvrajtiwary-bitmesraece/earlybird/deployments/production)
+[![Release](https://img.shields.io/github/v/release/yuvrajtiwary-bitmesraece/earlybird)](https://github.com/yuvrajtiwary-bitmesraece/earlybird/releases/latest)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 EarlyBird sends you a Telegram alert within minutes of a matching job going live on a company's careers page, with your match score and the skills you're missing.
 
-> **Status:** under construction. Blocks 1–7 of 13 are done: the project skeleton, polling 130 real job boards, the Telegram bot (onboarding, resume parsing, commands), tagging, matching and alerts, the Kafka event bus, scheduling with QStash, and the public website. Live links arrive with the deployment in Block 8. The full design is in [docs/earlybird-spec.md](docs/earlybird-spec.md); design decisions and trade-offs are in [docs/interview-notes.md](docs/interview-notes.md).
+> **Status:** live. Try the bot [@EarlyBirdJobsBot](https://t.me/EarlyBirdJobsBot) and the website <https://earlybird-22ht.onrender.com>, which run on Render's free tier and watch 342 companies that hire in India. What changed in each version is in [CHANGELOG.md](CHANGELOG.md) and the [releases](https://github.com/yuvrajtiwary-bitmesraece/earlybird/releases). The full design is in [docs/earlybird-spec.md](docs/earlybird-spec.md); design decisions and trade-offs are in [docs/interview-notes.md](docs/interview-notes.md).
 
 ## How it works
 
@@ -229,8 +232,28 @@ src/main/resources/prompts/        Gemini system instructions
 src/main/resources/templates/      Thymeleaf pages; static/style.css
 src/test/resources/fixtures/       real API responses used by the parser tests
 scripts/KafkaPemsToEnv.java        Aiven's certificate files → .env
+scripts/logos/, scripts/cards/     render the alert logo cards and the bot's header cards
+.github/                           CI, deploy and release workflows, issue and PR templates, Dependabot
 ```
 
+
+## Releases and deployments
+
+- **Versions** follow [Semantic Versioning](https://semver.org/). The version is `<revision>` in `pom.xml`, and [CHANGELOG.md](CHANGELOG.md) has a section for each one. CI fails if the version has no section.
+- **Every push to `main`** that passes CI is deployed by `deploy.yml`:
+  - it builds the image with the commit baked in and pushes it to `ghcr.io/yuvrajtiwary-bitmesraece/earlybird`;
+  - it triggers Render's deploy hook with that exact tag, then waits until production's `/actuator/info` reports the commit;
+  - deploys show under the repository's [Deployments](https://github.com/yuvrajtiwary-bitmesraece/earlybird/deployments/production), failed ones too.
+- **A new version is released** after a verified deploy. If `v<version>` isn't tagged yet, the workflow tags the commit, publishes a [GitHub Release](https://github.com/yuvrajtiwary-bitmesraece/earlybird/releases) with the changelog section, and tags the image `:<version>`.
+
+## Contributing
+
+Contributions are welcome:
+- companies to watch;
+- new job sources;
+- fixes, tests and docs.
+
+Start with [CONTRIBUTING.md](CONTRIBUTING.md) and the [good first issues](https://github.com/yuvrajtiwary-bitmesraece/earlybird/labels/good%20first%20issue). Please follow the [code of conduct](CODE_OF_CONDUCT.md), and report security problems privately as described in [SECURITY.md](SECURITY.md).
 
 ## License
 

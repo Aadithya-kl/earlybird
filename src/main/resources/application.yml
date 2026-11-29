@@ -52,7 +52,16 @@ logging:
     org.apache.kafka: WARN
     org.apache.kafka.clients.NetworkClient: ERROR
 
+# Shown on /actuator/info next to the build version (issue #22). The image gets GIT_COMMIT at build time, and the
+# deploy workflow waits until production reports the commit it just deployed.
+info:
+  app:
+    commit: ${GIT_COMMIT:unknown}
+
 management:
+  info:
+    env:
+      enabled: true
   health:
     redis:
       # Redis is optional (everything has a fallback), so it must not make the app "unhealthy".

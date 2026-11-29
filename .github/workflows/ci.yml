@@ -24,6 +24,17 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - name: The version has a changelog section
+        # Issue #22: a release is published from CHANGELOG.md when its version is deployed, so a version bump
+        # without notes fails here, before the long build.
+        run: |
+          version=$(sed -n 's:.*<revision>\(.*\)</revision>.*:\1:p' pom.xml | head -1)
+          echo "pom.xml version: $version"
+          grep -qF "## [$version]" CHANGELOG.md || {
+            echo "::error file=CHANGELOG.md::No section for $version. Add '## [$version] - YYYY-MM-DD' (see CONTRIBUTING.md)."
+            exit 1
+          }
+
       - uses: actions/setup-java@v6
         with:
           distribution: temurin

@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/yuvrajtiwary-bitmesraece/earlybird/security/advisories/new
+    about: Report it privately, not as a public issue.
+  - name: Contributing guide
+    url: https://github.com/yuvrajtiwary-bitmesraece/earlybird/blob/main/CONTRIBUTING.md
+    about: How to set up the project, run the tests and open a pull request.

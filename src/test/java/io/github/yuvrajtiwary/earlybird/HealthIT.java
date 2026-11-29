@@ -37,6 +37,17 @@ class HealthIT {
         assertThat(response.body()).contains("\"status\":\"UP\"");
     }
 
+    /** Issue #22: the deploy workflow waits until production's /actuator/info reports the commit it deployed. */
+    @Test
+    void infoShowsTheVersionAndCommit() throws Exception {
+        HttpResponse<String> response = get("/actuator/info");
+
+        assertThat(response.statusCode()).isEqualTo(200);
+        assertThat(response.body())
+                .contains("\"app\":{\"commit\":\"unknown\"}") // no GIT_COMMIT outside the image
+                .containsPattern("\"build\":\\{[^}]*\"version\":\"\\d+\\.\\d+\\.\\d+");
+    }
+
     @Test
     void healthDetailsAreNotPublic() throws Exception {
         assertThat(get("/actuator/health").body()).doesNotContain("postgres", "PostgreSQL", "components");

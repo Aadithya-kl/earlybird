@@ -561,7 +561,7 @@ earlybird/
 
 **GitHub Actions workflows**
 - `ci.yml` (push and PR): JDK 25 (Temurin) with Maven cache → `./mvnw -B verify` (unit + Testcontainers) → JaCoCo artifact → Docker build.
-- `deploy.yml` (push to `main`, after CI passes). Preferred: build and push `ghcr.io/<owner>/earlybird:<sha>` (public package), then call the Render deploy hook so Render pulls that image. Check Render's docs for deploying an image to a free service. Fallback: Render builds the Dockerfile from the repo on each push.
+- `deploy.yml` (push to `main`, after CI passes). Preferred: build and push `ghcr.io/<owner>/earlybird:<sha>` (public package), then call the Render deploy hook so Render pulls that image. Check Render's docs for deploying an image to a free service. Fallback: Render builds the Dockerfile from the repo on each push. *Added on 2026-11-29 (issue #22): the deploy job runs as the GitHub `production` environment, bakes the commit into the image, and waits until `/actuator/info` reports it. When `pom.xml`'s version (`<revision>`, SemVer) has no `vX.Y.Z` tag yet, a release job tags the commit, publishes a GitHub Release from that version's `CHANGELOG.md` section and tags the image `:X.Y.Z`. CI fails if the version has no changelog section.*
 - `e2e.yml`, `k8s.yml`, `terraform.yml` (Day 2); `codeql.yml`; `loadtest.yml` (manual trigger); `dependabot.yml`.
 
 ---
