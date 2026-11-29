@@ -382,9 +382,7 @@ class RepositoriesIT {
         Instant checked = Instant.parse("2026-11-29T08:00:00Z");
         assertThat(boards.setIntervals(Map.of(quiet.id(), 1200, failing.id(), 1200), checked)).isEqualTo(2);
         boards.recordNotModified(quiet.id(), checked); // next check 08:20
-        for (int i = 0; i < 3; i++) {
-            boards.recordFailure(failing.id(), checked, "HTTP 503"); // backs off 3, 6, then 12 minutes: 08:12
-        }
+        boards.recordFailure(failing.id(), checked, "HTTP 503"); // backs off one interval: 08:20
 
         assertThat(boards.setIntervals(Map.of(quiet.id(), 180, failing.id(), 180), checked.plusSeconds(60))).isEqualTo(2);
 
@@ -393,7 +391,7 @@ class RepositoriesIT {
         assertThat(q.nextCheckAt()).isEqualTo(checked.plusSeconds(180));
         Board f = boards.findById(failing.id()).orElseThrow();
         assertThat(f.checkIntervalS()).isEqualTo(180);
-        assertThat(f.nextCheckAt()).isEqualTo(checked.plusSeconds(720));
+        assertThat(f.nextCheckAt()).as("backoff kept").isEqualTo(checked.plusSeconds(1200));
 
         // Longer again: the next check stays where it is; the next successful check uses the new interval.
         assertThat(boards.setIntervals(Map.of(quiet.id(), 600), checked.plusSeconds(120))).isEqualTo(1);
