@@ -25,9 +25,13 @@ import org.springframework.stereotype.Service;
  * about one new job an hour. So checks follow the jobs:
  * <ul>
  *   <li><b>Hot</b> boards, with a live India or remote job first seen in the last {@link #HOT_WINDOW}, keep their
- *       source's fastest interval ({@link Source#checkIntervalSeconds()}: 3 minutes, Keka 10).</li>
+ *       source's fastest interval ({@link Source#checkIntervalSeconds()}: 3 minutes; Keka's 10 is 12 in whole
+ *       ticks).</li>
  *   <li><b>Quiet</b> boards are checked every {@link #QUIET_MIN_INTERVAL_S} seconds, or less often when the hourly
  *       budget needs it, up to every {@link #MAX_INTERVAL_S}.</li>
+ *   <li>Planned intervals are whole ticks ({@link #TICK_S}). A board is due at most 30 s early, so a 600 s interval
+ *       would really be 720 s: the 9-minute tick is too early and the 12-minute one picks it up. Whole ticks keep
+ *       the plan's checks per hour equal to what actually happens.</li>
  *   <li>Hot boards may use {@link #HOT_SHARE} of the budget; past that they slow down too, so the budget holds.</li>
  * </ul>
  * With {@code ADAPTIVE_SCHEDULING=false} every board gets its source's fastest interval (the spec's v1 behaviour).
@@ -40,7 +44,9 @@ public class CheckPlanner {
     private static final Logger log = LoggerFactory.getLogger(CheckPlanner.class);
 
     static final Duration HOT_WINDOW = Duration.ofDays(7);
-    static final int QUIET_MIN_INTERVAL_S = 600;
+    /** QStash calls {@code /internal/tick} every 3 minutes (the internal scheduler does the same locally). */
+    static final int TICK_S = 180;
+    static final int QUIET_MIN_INTERVAL_S = 3 * TICK_S;
     /** Spec 3.6: quiet boards are checked at least every 30 minutes. */
     static final int MAX_INTERVAL_S = 1800;
     static final double HOT_SHARE = 0.6;
@@ -57,7 +63,7 @@ public class CheckPlanner {
     private final boolean adaptive;
     private final int budget;
     private final AtomicLong planned = new AtomicLong();
-    private String lastSummary = "";
+    private volatile String lastSummary = "";
 
     public CheckPlanner(BoardRepository boards, EarlyBirdProperties props, MeterRegistry meters) {
         this(boards, props.scheduler().adaptive(), props.scheduler().checksPerHour(), meters);
@@ -106,7 +112,7 @@ public class CheckPlanner {
         for (Heat b : boards) {
             if (b.hot()) {
                 hot++;
-                hotDemand += 3600.0 / fastest(b.source());
+                hotDemand += 3600.0 / roundUpToTicks(fastest(b.source()));
             } else {
                 quietDemand += 3600.0 / quietBase(b.source());
             }
@@ -118,8 +124,10 @@ public class CheckPlanner {
         Map<Long, Integer> intervals = new LinkedHashMap<>();
         double checks = 0;
         for (Heat b : boards) {
-            double seconds = b.hot() ? fastest(b.source()) * hotScale : quietBase(b.source()) * quietScale;
-            int interval = Math.min(MAX_INTERVAL_S, roundUpToMinute(seconds));
+            double seconds = b.hot()
+                    ? roundUpToTicks(fastest(b.source())) * hotScale
+                    : quietBase(b.source()) * quietScale;
+            int interval = Math.min(MAX_INTERVAL_S, roundUpToTicks(seconds));
             intervals.put(b.id(), interval);
             checks += 3600.0 / interval;
         }
@@ -144,10 +152,10 @@ public class CheckPlanner {
     }
 
     private static int quietBase(Source source) {
-        return Math.max(QUIET_MIN_INTERVAL_S, fastest(source));
+        return roundUpToTicks(Math.max(QUIET_MIN_INTERVAL_S, fastest(source)));
     }
 
-    private static int roundUpToMinute(double seconds) {
-        return (int) Math.ceil(seconds / 60 - 1e-9) * 60;
+    private static int roundUpToTicks(double seconds) {
+        return (int) Math.ceil(seconds / TICK_S - 1e-9) * TICK_S;
     }
 }

@@ -493,12 +493,13 @@ One section per build block: what was built, why, the alternatives, what breaks 
   - Projected: ~5.2 GB in a 31-day month, over the limit.
   - Those 5,550 checks found about **one** new job an hour, and only 18 of 342 boards had a live India or remote job in the last week.
 - **`CheckPlanner`**, run at the start of every tick:
-  - **Hot** boards (a non-baseline India or remote posting first seen in the last 7 days) keep their source's fastest interval: 3 minutes, Keka 10.
-  - **Quiet** boards are checked every 10 minutes, or less often down to every 30 when the budget needs it.
+  - **Hot** boards (a non-baseline India or remote posting first seen in the last 7 days) keep their source's fastest interval: 3 minutes, Keka 12.
+  - **Quiet** boards are checked every 9 minutes, or less often down to every 30 when the budget needs it.
+  - Intervals are whole 3-minute ticks. A board is due at most 30 s early, so a 10-minute interval really meant 12 (Keka's already did); planning in ticks makes the plan's checks per hour match reality. Code review caught this.
   - Hot boards may use at most 60% of the hourly budget (`POLLER_CHECKS_PER_HOUR`, default 3,000 ≈ 2.9 GB/month). Past that they slow down too.
   - When a board's interval gets shorter, its next check moves forward, so a board that just turned hot isn't stuck waiting out its old 10-minute slot. A failing board keeps its backoff.
 - **A per-tick cap** of 300 due boards, longest-waiting first, so a backlog spreads over a few ticks instead of making one tick run for minutes.
-- **The result:** ~2,300 checks an hour instead of ~5,550, about 2.2 GB a month, with the same 3-minute latency for the boards that actually post India jobs.
+- **The result:** ~2,400 checks an hour instead of ~5,550, about 2.3 GB a month, with the same 3-minute latency for the boards that actually post India jobs.
 
 ### Why this design
 - **Measure first.** My first estimate, from reasoning about the queries, was ~0.8 GB a day, five times too high. The real number came from Render's metrics and the `ticks` table. With ETags most checks are `304 Not Modified`, so a check costs a request plus one small `UPDATE`. The cost is per check, not per job, so the lever is **how many checks**, not how much each one sends.
@@ -529,6 +530,6 @@ One section per build block: what was built, why, the alternatives, what breaks 
    - Spending the budget where jobs actually appear keeps 3-minute latency where it matters, at less than half the traffic.
    - A budget also absorbs growth: more boards slow the quiet ones, not the limit.
 3. **"A quiet board suddenly posts an India job. How fast do users hear about it?"**
-   - The job is found at that board's next check, at most 10 minutes later (up to 30 if the budget is tight).
+   - The job is found at that board's next check, at most 9 minutes later (up to 30 if the budget is tight).
    - The board turns hot at the next tick, and its next check moves forward to 3 minutes, so any follow-up postings are found quickly.
    - The alert itself still goes out within seconds of the job being found.

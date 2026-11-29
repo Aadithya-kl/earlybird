@@ -40,13 +40,14 @@ class CheckPlannerTest {
         return plan.intervals().get(board.id());
     }
 
-    private static void assertWholeMinutes(CheckPlanner.Plan plan) {
-        assertThat(plan.intervals().values()).allSatisfy(s -> assertThat(s % 60).isZero());
+    /** Ticks come every 3 minutes, so any other interval would be stretched to the next whole tick anyway. */
+    private static void assertWholeTicks(CheckPlanner.Plan plan) {
+        assertThat(plan.intervals().values()).allSatisfy(s -> assertThat(s % CheckPlanner.TICK_S).isZero());
     }
 
     /** Production on 2026-11-29: 18 of 342 boards had a live India or remote job in the last week. */
     @Test
-    void underBudgetHotBoardsKeepTheirFastestIntervalAndQuietOnesAreCheckedEveryTenMinutes() {
+    void underBudgetHotBoardsKeepTheirFastestIntervalAndQuietOnesAreCheckedEveryNineMinutes() {
         add(GREENHOUSE, 9, true);
         add(ASHBY, 6, true);
         add(LEVER, 2, true);
@@ -59,27 +60,27 @@ class CheckPlannerTest {
         CheckPlanner.Plan plan = CheckPlanner.plan(boards, 3000);
 
         assertThat(intervalOf(plan, GREENHOUSE, true)).isEqualTo(180);
-        assertThat(intervalOf(plan, KEKA, true)).isEqualTo(600);
-        assertThat(intervalOf(plan, GREENHOUSE, false)).isEqualTo(600);
-        assertThat(intervalOf(plan, KEKA, false)).isEqualTo(600);
+        assertThat(intervalOf(plan, KEKA, true)).isEqualTo(720); // Keka's 10 minutes, as the whole ticks it really is
+        assertThat(intervalOf(plan, GREENHOUSE, false)).isEqualTo(540);
+        assertThat(intervalOf(plan, KEKA, false)).isEqualTo(720);
         assertThat(plan.hotBoards()).isEqualTo(18);
         assertThat(plan.quietBoards()).isEqualTo(324);
-        // 17 hot boards x 20 + 1 hot Keka board x 6 + 324 quiet boards x 6, down from ~5,550 checks an hour
-        assertThat(plan.checksPerHour()).isCloseTo(2290, within(0.5));
-        assertWholeMinutes(plan);
+        // 17 hot x 20 + 1 hot Keka x 5 + 245 quiet x 6.67 + 79 quiet Keka x 5, down from ~5,550 checks an hour
+        assertThat(plan.checksPerHour()).isCloseTo(2373.3, within(0.5));
+        assertWholeTicks(plan);
     }
 
     @Test
     void quietBoardsAreCheckedLessOftenWhenTheBudgetNeedsIt() {
         add(GREENHOUSE, 60, true);   // 1,200 checks an hour
-        add(GREENHOUSE, 500, false); // 3,000 an hour at 10 minutes: too many for the 1,800 left
+        add(GREENHOUSE, 500, false); // 3,333 an hour at 9 minutes: too many for the 1,800 left
 
         CheckPlanner.Plan plan = CheckPlanner.plan(boards, 3000);
 
         assertThat(intervalOf(plan, GREENHOUSE, true)).isEqualTo(180);
-        assertThat(intervalOf(plan, GREENHOUSE, false)).isEqualTo(1020); // 1,000 s, rounded up to 17 minutes
-        assertThat(plan.checksPerHour()).isLessThanOrEqualTo(3000).isGreaterThan(2900);
-        assertWholeMinutes(plan);
+        assertThat(intervalOf(plan, GREENHOUSE, false)).isEqualTo(1080); // 1,000 s, rounded up to 6 ticks
+        assertThat(plan.checksPerHour()).isLessThanOrEqualTo(3000).isGreaterThan(2800);
+        assertWholeTicks(plan);
     }
 
     @Test
@@ -99,9 +100,10 @@ class CheckPlannerTest {
 
         CheckPlanner.Plan plan = CheckPlanner.plan(boards, 3000);
 
-        assertThat(intervalOf(plan, LEVER, true)).isEqualTo(300);
-        assertThat(intervalOf(plan, LEVER, false)).isEqualTo(600);
-        assertThat(plan.checksPerHour()).isCloseTo(1800 + 600, within(0.5));
+        assertThat(intervalOf(plan, LEVER, true)).isEqualTo(360); // 300 s, rounded up to 2 ticks
+        assertThat(intervalOf(plan, LEVER, false)).isEqualTo(540);
+        assertThat(plan.checksPerHour()).isCloseTo(1500 + 666.7, within(0.5)).isLessThanOrEqualTo(3000);
+        assertWholeTicks(plan);
     }
 
     @Test
@@ -125,14 +127,14 @@ class CheckPlannerTest {
         when(repository.heat(now.minus(CheckPlanner.HOT_WINDOW), CheckPlanner.HOT_LOCATION)).thenReturn(List.of(
                 new Heat(1, GREENHOUSE, 180, true),   // hot, already at 3 minutes
                 new Heat(2, GREENHOUSE, 180, false),  // went quiet
-                new Heat(3, KEKA, 600, false),        // quiet, already at 10 minutes
-                new Heat(4, ASHBY, 600, true)));      // just turned hot
+                new Heat(3, KEKA, 720, false),        // quiet, already at 12 minutes
+                new Heat(4, ASHBY, 540, true)));      // just turned hot
         when(repository.setIntervals(anyMap(), any())).thenReturn(2);
 
         var planner = new CheckPlanner(repository, true, 3000, new SimpleMeterRegistry());
         planner.rebalance(now);
 
-        verify(repository).setIntervals(Map.of(2L, 600, 4L, 180), now);
+        verify(repository).setIntervals(Map.of(2L, 540, 4L, 180), now);
     }
 
     @Test
