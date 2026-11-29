@@ -22,9 +22,10 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 /**
- * One poller tick: check every board that is due (failing boards back off), record the outcome, tell the admin
- * if ticks keep failing or many boards do, then run the outbox relay, which publishes events that didn't reach
- * the bus earlier.
+ * One poller tick: plan how often each board is checked ({@link CheckPlanner}), check the boards that are due
+ * (failing boards back off; at most {@value #MAX_BOARDS_PER_TICK}, longest-waiting first), record the outcome, tell
+ * the admin if ticks keep failing or many boards do, then run the outbox relay, which publishes events that didn't
+ * reach the bus earlier.
  * Boards are checked in parallel on virtual threads, at most {@value #MAX_CONCURRENT_BOARDS} at a time. Each check
  * needs a database connection, and the pool has 5 (spec section 10) shared with tagging, matching, delivery and
  * the website, so the tick leaves 2 for them. With 8 at a time, the first production ticks on 0.1 CPU ran the pool
@@ -38,6 +39,8 @@ public class TickService {
     private static final Logger log = LoggerFactory.getLogger(TickService.class);
 
     static final int MAX_CONCURRENT_BOARDS = 3;
+    /** A safety valve (issue #18): a normal tick checks ~120 boards; a backlog is spread over the next ticks. */
+    public static final int MAX_BOARDS_PER_TICK = 300;
     /** Spec 3.11: the admin hears about 3 failed ticks in a row, or more than 20% of boards failing. */
     static final int FAILED_TICKS_ALERT = 3;
     static final double FAILING_BOARDS_ALERT = 0.20;
@@ -53,6 +56,7 @@ public class TickService {
             TickRepository.Status status) {}
 
     private final BoardRepository boards;
+    private final CheckPlanner planner;
     private final TickRepository ticks;
     private final BoardChecker checker;
     private final OutboxRelay relay;
@@ -60,9 +64,10 @@ public class TickService {
     private final Clock clock;
     private final MeterRegistry meters;
 
-    public TickService(BoardRepository boards, TickRepository ticks, BoardChecker checker, OutboxRelay relay,
-            AdminAlerts admin, Clock clock, MeterRegistry meters) {
+    public TickService(BoardRepository boards, CheckPlanner planner, TickRepository ticks, BoardChecker checker,
+            OutboxRelay relay, AdminAlerts admin, Clock clock, MeterRegistry meters) {
         this.boards = boards;
+        this.planner = planner;
         this.ticks = ticks;
         this.checker = checker;
         this.relay = relay;
@@ -75,7 +80,12 @@ public class TickService {
         Instant started = clock.instant();
         Timer.Sample timer = Timer.start(meters);
         long tickId = ticks.start(started);
-        List<BoardCheckResult> results = checkAll(boards.findDue(started));
+        try {
+            planner.rebalance(started);
+        } catch (RuntimeException e) {
+            log.error("Check planning failed; boards keep their current intervals", e);
+        }
+        List<BoardCheckResult> results = checkAll(boards.findDue(started, MAX_BOARDS_PER_TICK));
 
         int failed = (int) results.stream().filter(BoardCheckResult::failed).count();
         int unchanged = (int) results.stream()
