@@ -18,6 +18,8 @@ RUN --mount=type=cache,target=/root/.m2 ./mvnw -B -ntp -q -DskipTests package \
     && java -Djarmode=tools -jar target/earlybird.jar extract --layers --destination target/extracted
 
 FROM eclipse-temurin:25-jre
+# The commit this image was built from, shown on /actuator/info. deploy.yml passes it; other builds say dev.
+ARG GIT_COMMIT=dev
 RUN groupadd --system earlybird && useradd --system --gid earlybird --home-dir /app --no-create-home earlybird
 WORKDIR /app
 # Boot's layers, least to most often changed, so a code change ships only the last small layer.
@@ -29,7 +31,8 @@ USER earlybird
 
 # Sized for Render's free instance: 512 MB and a tenth of a CPU (spec section 4). TieredStopAtLevel=1 keeps
 # only the quick JIT compiler: less compiling on a tenth of a CPU.
-ENV SPRING_PROFILES_ACTIVE=prod \
+ENV GIT_COMMIT=${GIT_COMMIT} \
+    SPRING_PROFILES_ACTIVE=prod \
     JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=60 -XX:+UseSerialGC -XX:MaxMetaspaceSize=160m -XX:ReservedCodeCacheSize=48m -Xss512k -XX:+ExitOnOutOfMemoryError -XX:TieredStopAtLevel=1"
 EXPOSE 8080
 # Render sets PORT; application.yml binds server.port to it. Native access is for Kafka's zstd library.

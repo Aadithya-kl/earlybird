@@ -1,0 +1,72 @@
+# Changelog
+
+All notable changes to EarlyBird are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and the project uses [Semantic Versioning](https://semver.org/):
+
+- **Major:** a change that breaks existing users or operators, for example a configuration variable that has to be
+  renamed.
+- **Minor:** a new feature.
+- **Patch:** a fix.
+
+The version lives in `pom.xml` (`<revision>`). When a new version reaches production, the deploy workflow publishes
+it as a [GitHub Release](https://github.com/yuvrajtiwary-bitmesraece/earlybird/releases) with this file's section
+for it. See [CONTRIBUTING.md](CONTRIBUTING.md#versions-and-the-changelog).
+
+## [Unreleased]
+
+## [1.1.0] - 2026-11-29
+
+### Added
+- Header cards above the bot's main screens: welcome, each setup step (with a progress bar), all set, skills,
+  `/prefs`, `/jobs`, `/stats`, `/help` and the evening digest
+  ([#20](https://github.com/yuvrajtiwary-bitmesraece/earlybird/issues/20)).
+- Versioned releases. Every production deploy is listed under GitHub's Deployments and checked against
+  `/actuator/info`, which now shows the version and commit
+  ([#22](https://github.com/yuvrajtiwary-bitmesraece/earlybird/issues/22)).
+- Contributor guide, code of conduct, security policy, issue and pull request templates, and Dependabot
+  ([#22](https://github.com/yuvrajtiwary-bitmesraece/earlybird/issues/22)).
+
+### Changed
+- An answered setup step and a skipped resume step shrink to one line, so cards don't stack up at the end of setup.
+
+## [1.0.0] - 2026-11-29
+
+The first production release, live since 27 November 2026 on Render.
+
+### Added
+- **Job sources:** Greenhouse, Lever, Ashby and Keka. 342 companies that hire in India, checked with ETags where the
+  platform supports them, with a baseline rule so jobs already open on a board's first check aren't announced as new.
+- **Tagging:** Gemini reads each new job's role, seniority, experience, location, work mode and skills, 15 jobs per
+  call within a daily budget. A keyword tagger takes over when Gemini is unavailable.
+- **Matching and alerts:**
+  - users are matched on role, location, experience and skills;
+  - good matches arrive instantly on Telegram, with the company's logo card, a direct apply link and feedback
+    buttons;
+  - the rest come in an evening digest at 20:00 IST.
+- **Telegram bot:**
+  - onboarding in five steps, with an optional resume PDF whose contact details are removed before Gemini sees it;
+  - `/jobs`, `/prefs`, `/skills`, `/upload`, `/pause`, `/stats`, `/delete`.
+- **Recent matches:** open India jobs from the last 30 days, including older jobs analysed nightly
+  ([#14](https://github.com/yuvrajtiwary-bitmesraece/earlybird/issues/14)).
+- **Kafka event bus** on Aiven, with an outbox relay and a dead-letter topic; an in-process bus for local runs.
+- **Scheduling:** QStash-signed `/internal/tick`, `/internal/digest` and `/internal/maintenance`, with locks, board
+  backoff and retention.
+- **Public website:** `/`, `/live`, `/stats`, `/privacy`, `/status` and a JSON API.
+- **Delivery:** CI on every pull request (unit and Testcontainers integration tests, image build and start), and
+  deploys to Render from `main`.
+
+### Changed
+- Boards with a live India or remote job in the last week are checked every 3 minutes, and quiet ones every 9 to 30
+  minutes. This keeps the app inside Render's 5 GB/month outbound allowance
+  ([#18](https://github.com/yuvrajtiwary-bitmesraece/earlybird/issues/18)).
+
+### Fixed
+- The production image's entrypoint ([#1](https://github.com/yuvrajtiwary-bitmesraece/earlybird/issues/1)).
+- Ticks no longer exhaust the 5-connection database pool
+  ([#5](https://github.com/yuvrajtiwary-bitmesraece/earlybird/issues/5)).
+- Render no longer restarts the app while the database pool is busy
+  ([#8](https://github.com/yuvrajtiwary-bitmesraece/earlybird/issues/8)).
+
+[Unreleased]: https://github.com/yuvrajtiwary-bitmesraece/earlybird/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/yuvrajtiwary-bitmesraece/earlybird/compare/v1.0.0...v1.1.0
+[1.0.0]: https://github.com/yuvrajtiwary-bitmesraece/earlybird/releases/tag/v1.0.0
