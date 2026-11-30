@@ -402,6 +402,7 @@ Rules:
 Settings:
 - Enable virtual threads: `spring.threads.virtual.enabled=true`.
 - JVM settings for Render free, in the Dockerfile's `JAVA_TOOL_OPTIONS`; measure and tune: `-XX:MaxRAMPercentage=60 -XX:+UseSerialGC -XX:MaxMetaspaceSize=160m -XX:ReservedCodeCacheSize=48m -Xss512k -XX:+ExitOnOutOfMemoryError`. Consider `-XX:TieredStopAtLevel=1`, which means less JIT work on a tenth of a CPU. Keep thread pools small.
+  - *Note 2026-11-30 (issue #63):* measured in production, the process sat at 292 MB resident with ~120 MB outside the heap, so a 60% heap (298 MB) could push it past 512 MB, where Render kills the container. Now `-XX:MaxRAMPercentage=40 -XX:MaxDirectMemorySize=64m` plus `MALLOC_ARENA_MAX=2`; `TieredStopAtLevel=1` is in use.
 - Record measured startup time and memory use in the README.
 
 ---
