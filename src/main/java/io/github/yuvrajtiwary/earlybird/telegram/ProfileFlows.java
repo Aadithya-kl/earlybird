@@ -45,11 +45,13 @@ class ProfileFlows {
     private final Clock clock;
     private final ObjectProvider<RecentMatches> recentMatches;
     private final Cards cards;
+    private final NewUserGate newUsers;
 
     ProfileFlows(TelegramApi api, UserRepository users, SessionStore sessions, ProfileService profiles, Clock clock,
-            ObjectProvider<RecentMatches> recentMatches, Cards cards) {
+            ObjectProvider<RecentMatches> recentMatches, Cards cards, NewUserGate newUsers) {
         this.api = api;
         this.cards = cards;
+        this.newUsers = newUsers;
         this.users = users;
         this.sessions = sessions;
         this.profiles = profiles;
@@ -81,7 +83,14 @@ class ProfileFlows {
     // ----------------------------------------------------------------------------------------- /start
 
     void start(TgUser from, long chatId) {
-        User user = users.findByTelegramUserId(from.id())
+        Optional<User> existing = users.findByTelegramUserId(from.id());
+        if (existing.isEmpty() && !newUsers.admit()) {
+            // Issue #56: past the hourly ceiling a newcomer is asked back later; nothing is stored about them.
+            log.info("A new user was asked to come back later: the hourly limit is reached");
+            api.sendMessage(chatId, Texts.newUsersFull(), null);
+            return;
+        }
+        User user = existing
                 .orElseGet(() -> users.create(from.id(), chatId, from.firstName(), from.username(), clock.instant()));
         if (user.status() == User.Status.BLOCKED) {
             users.updateStatus(user.id(), onboarded(user) ? User.Status.ACTIVE : User.Status.ONBOARDING);

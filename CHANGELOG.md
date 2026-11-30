@@ -15,6 +15,11 @@ for it. See [CONTRIBUTING.md](CONTRIBUTING.md#versions-and-the-changelog).
 ## [Unreleased]
 
 ### Added
+- Limits that keep the free-tier service up as traffic grows ([#56](https://github.com/yuvrajtiwary-bitmesraece/earlybird/issues/56)):
+  - per-address and daily limits on the website, API and images;
+  - year-long caching for versioned images;
+  - resumes read one at a time;
+  - at most `NEW_USERS_PER_HOUR` new users an hour.
 - Crash visibility ([#54](https://github.com/yuvrajtiwary-bitmesraece/earlybird/issues/54)):
   - the admin is told when the app restarted after dying without a clean shutdown;
   - `/actuator/prometheus`, behind `METRICS_TOKEN`, shows memory (including resident memory), garbage collection
