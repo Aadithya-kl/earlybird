@@ -44,6 +44,8 @@ for it. See [CONTRIBUTING.md](CONTRIBUTING.md#versions-and-the-changelog).
 - The welcome message says "hundreds of tech companies" instead of a count that had gone out of date.
 
 ### Fixed
+- A deploy no longer fails when Maven Central rate-limits the image build: each Maven step in the Dockerfile tries
+  again after 30, 60 and 120 seconds ([#49](https://github.com/yuvrajtiwary-bitmesraece/earlybird/issues/49)).
 - Ticks left `running` when the process died are marked `failed` after 10 minutes, so tick history and the
   failed-ticks alert see them ([#7](https://github.com/yuvrajtiwary-bitmesraece/earlybird/issues/7)).
 - Jobs asking for 2+ years no longer reach people with under a year
