@@ -65,8 +65,10 @@ class TelegramConfig {
 
         @Bean
         ProfileFlows profileFlows(TelegramApi api, UserRepository users, SessionStore sessions,
-                ProfileService profiles, Clock clock, ObjectProvider<RecentMatches> recentMatches, Cards cards) {
-            return new ProfileFlows(api, users, sessions, profiles, clock, recentMatches, cards);
+                ProfileService profiles, Clock clock, ObjectProvider<RecentMatches> recentMatches, Cards cards,
+                RateLimiter rateLimiter, EarlyBirdProperties properties) {
+            return new ProfileFlows(api, users, sessions, profiles, clock, recentMatches, cards,
+                    new NewUserGate(rateLimiter, properties.telegram().newUsersPerHour()));
         }
 
         @Bean

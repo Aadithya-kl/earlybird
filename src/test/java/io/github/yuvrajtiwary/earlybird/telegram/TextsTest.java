@@ -165,7 +165,7 @@ class TextsTest {
                 Texts.stats(new UserStats(0, 0, 0, 0, 0, 0, null)), Texts.stats(new UserStats(1, 1, 0, 1, 1, 0, "K<8s>")),
                 Texts.help(), Texts.confirmDelete(), Texts.deleted(), Texts.keptEverything(), Texts.needStart(),
                 Texts.finishSetupFirst(), Texts.paused(), Texts.unpaused(), Texts.unknownCommand(), Texts.notACommand(),
-                Texts.sendPdfFirst(), Texts.slowDown(), Texts.resumeBusy(), Texts.jobs(List.of(), NOW),
+                Texts.sendPdfFirst(), Texts.slowDown(), Texts.newUsersFull(), Texts.resumeBusy(), Texts.jobs(List.of(), NOW),
                 Texts.jobs(List.of(openMatch("<Lead>", "R&D", "https://x.com/?a=<b>", null)), NOW)));
         for (var reason : io.github.yuvrajtiwary.earlybird.profiles.ResumeAnalyzer.ResumeException.Reason.values()) {
             all.add(Texts.resumeProblem(reason));

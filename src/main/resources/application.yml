@@ -114,6 +114,8 @@ earlybird:
     webhook-secret: ${TELEGRAM_WEBHOOK_SECRET:}
     admin-chat-id: ${ADMIN_TELEGRAM_CHAT_ID:}
     global-rate-per-sec: ${TELEGRAM_GLOBAL_RATE_PER_SEC:25}
+    # New users /start lets in per hour, all together (issue #56): a flood can't drain Gemini or the database.
+    new-users-per-hour: ${NEW_USERS_PER_HOUR:60}
   gemini:
     api-key: ${GEMINI_API_KEY:}
     model: ${GEMINI_MODEL:gemini-3.5-flash-lite}
