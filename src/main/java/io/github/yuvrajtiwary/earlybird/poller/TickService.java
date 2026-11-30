@@ -43,6 +43,8 @@ public class TickService {
     static final int MAX_CONCURRENT_BOARDS = 3;
     /** A safety valve (issue #18): a normal tick checks ~120 boards; a backlog is spread over the next ticks. */
     public static final int MAX_BOARDS_PER_TICK = 300;
+    /** A tick still running this long after it started is an orphan of a process that died (issue #7). */
+    static final Duration ORPHANED_AFTER = Duration.ofMinutes(10);
     /** Spec 3.11: the admin hears about 3 failed ticks in a row, or more than 20% of boards failing. */
     static final int FAILED_TICKS_ALERT = 3;
     static final double FAILING_BOARDS_ALERT = 0.20;
@@ -84,6 +86,11 @@ public class TickService {
         Instant started = clock.instant();
         Timer.Sample timer = Timer.start(meters);
         long tickId = ticks.start(started);
+        // A tick takes under a minute and the tick lock lasts 10, so one still running after that is an orphan.
+        int orphans = ticks.failOrphans(started.minus(ORPHANED_AFTER), started);
+        if (orphans > 0) {
+            log.warn("Marked {} tick(s) that never finished as failed: the process stopped mid-tick", orphans);
+        }
         try {
             planner.rebalance(started);
         } catch (RuntimeException e) {

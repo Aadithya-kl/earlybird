@@ -454,6 +454,23 @@ class RepositoriesIT {
 
     @Autowired AppRunRepository appRuns;
 
+    /** Issue #7: a tick whose process died is marked failed once it is clearly orphaned; a live one is left alone. */
+    @Test
+    void orphanedTicksAreMarkedFailed() {
+        Instant now = Instant.now();
+        long orphan = ticks.start(now.minus(Duration.ofMinutes(30)));
+        long live = ticks.start(now.minusSeconds(30));
+
+        assertThat(ticks.failOrphans(now.minus(Duration.ofMinutes(10)), now)).isPositive();
+
+        assertThat(ticks.findById(orphan)).get().satisfies(t -> {
+            assertThat(t.status()).isEqualTo(TickRepository.Status.FAILED);
+            assertThat(t.finishedAt()).isNotNull();
+        });
+        assertThat(ticks.findById(live)).get().extracting(TickRepository.Tick::status)
+                .isEqualTo(TickRepository.Status.RUNNING);
+    }
+
     /** Issue #54: a run left without a clean stop is found and counted; a graceful stop marks it. */
     @Test
     void runsWithoutACleanShutdownAreFoundAndCounted() {
