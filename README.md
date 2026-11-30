@@ -153,7 +153,7 @@ If a setting is missing or wrong, startup stops with a list of every problem, ea
 Read-only, no login, no JavaScript. Times are shown in IST.
 
 **Limits (issue #56).** The service runs on Render's free plan, which suspends it past 5 GB of outbound traffic a month. So:
-- **Per address:** pages and the API allow a burst of 60, then 1 a second. Card and logo images allow a burst of 30, then 1 every 10 seconds; only Telegram's preview fetcher needs them. Over that: `429` with `Retry-After`.
+- **Per address:** pages and the API allow a burst of 60, then 1 a second. Card and logo images allow a burst of 30, then 1 every 10 seconds. Over that: `429` with `Retry-After`. Telegram's preview fetcher, which downloads each new card and logo, skips the image limit but counts toward the daily budget, so a burst of alerts keeps its logos.
 - **Everyone together:** about 20,000 page views and 500 images a day, with bursts on top. Past that: `503`, and the admin is told once a day.
 - **Never limited:** Telegram's webhook, `/internal/*` and `/actuator/*`.
 - **Caching:** versioned images are cached for a year (`immutable`), and the stylesheet for a day.
