@@ -15,6 +15,11 @@ for it. See [CONTRIBUTING.md](CONTRIBUTING.md#versions-and-the-changelog).
 ## [Unreleased]
 
 ### Added
+- Limits that keep the free-tier service up as traffic grows ([#56](https://github.com/yuvrajtiwary-bitmesraece/earlybird/issues/56)):
+  - per-address and daily limits on the website, API and images;
+  - year-long caching for versioned images;
+  - resumes read one at a time;
+  - at most `NEW_USERS_PER_HOUR` new users an hour.
 - The bot has a profile photo, a short description for its profile page and shared links, and a description in an
   empty chat, so it no longer looks blank before Start
   ([#41](https://github.com/yuvrajtiwary-bitmesraece/earlybird/issues/41)).

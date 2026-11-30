@@ -72,7 +72,8 @@ If a setting is missing or wrong, startup stops with a list of every problem, ea
 - **Before Start:** the bot has a profile photo (the logo: a bird crossing the sun as it rises behind snowy peaks, mirrored in a lake), a short description for its profile page and shared links, and a description in an empty chat. The two descriptions live in `Texts` and are published at startup with the command menu, only when they've changed. The photo and the empty-chat picture are drawn by `scripts/cards/OnboardingCards.java` into `docs/brand/` and applied once ([how](scripts/cards/README.md#the-bots-profile)).
 - **Onboarding:** `/start` sends a welcome card with one button, **Set up my alerts**. The five steps then happen in that one message: roles, locations, experience, internships, and an optional resume PDF. Each answer edits the message into the next step, which has « Back from step 2 and shows the answers so far. Skipping the resume turns the message into "all set", which says whether open jobs that already match are on their way. Progress is stored in `bot_sessions`, so a restart mid-way loses nothing.
 - **Commands:** `/jobs` (your top 5 open matches right now, with direct links), `/prefs`, `/skills` (`add Kafka, Docker` / `remove PHP`), `/upload`, `/pause`, `/unpause`, `/stats`, `/delete`, `/help`, `/cancel`. The admin chat also has `/admin` and `/admin_tick`.
-- **Resumes:** the PDF is read in memory (first 5 pages). Emails, phone numbers, links, addresses and the name line are removed, and only then is the text sent to Gemini, which extracts skills, years of full-time experience, graduation year and suggested roles. Only those facts and the file's SHA-256 are kept; the file and its text are not. The consent text is shown before every upload.
+- **Resumes:** the PDF is read in memory (first 5 pages). Emails, phone numbers, links, addresses and the name line are removed, and only then is the text sent to Gemini, which extracts skills, years of full-time experience, graduation year and suggested roles. Only those facts and the file's SHA-256 are kept; the file and its text are not. The consent text is shown before every upload. Resumes are read one at a time; one that waits 30 seconds for its turn is asked to try again in a minute (issue #56).
+- **New users:** at most `NEW_USERS_PER_HOUR` (default 60) join in an hour, all together. Past that, `/start` asks them to come back in an hour, and nothing is stored about them (issue #56).
 - **Header cards:** the main screens open with a 1200×600 card above the text, in navy, cloud grey and alpenglow pink, with the content on frosted glass and the question or point itself as the title: welcome, the setup step in progress (with a progress bar), "all set", skills, `/prefs`, `/jobs`, `/stats`, `/help` and the evening digest. Alerts show the company's logo card instead. During setup each step's card replaces the last one in the same message. The cards are PNGs in `static/cards/`, drawn by [`scripts/cards/OnboardingCards.java`](scripts/cards/README.md), and reach Telegram as a large link preview. Telegram fetches each one once per version (`?v=`) and caches it.
 - **Production** uses a webhook (`POST /telegram/webhook`) checked with a secret header; duplicate deliveries are ignored, and each user's updates are handled in order.
 
@@ -150,6 +151,13 @@ If a setting is missing or wrong, startup stops with a list of every problem, ea
 ## Website and public API
 
 Read-only, no login, no JavaScript. Times are shown in IST.
+
+**Limits (issue #56).** The service runs on Render's free plan, which suspends it past 5 GB of outbound traffic a month. So:
+- **Per address:** pages and the API allow a burst of 60, then 1 a second. Card and logo images allow a burst of 30, then 1 every 10 seconds; only Telegram's preview fetcher needs them. Over that: `429` with `Retry-After`.
+- **Everyone together:** about 20,000 page views and 500 images a day, with bursts on top. Past that: `503`, and the admin is told once a day.
+- **Never limited:** Telegram's webhook, `/internal/*` and `/actuator/*`.
+- **Caching:** versioned images are cached for a year (`immutable`), and the stylesheet for a day.
+- **Counts:** refusals show in `/actuator/prometheus` as `earlybird_web_refused_total`.
 
 | Page | Shows |
 |---|---|
