@@ -324,6 +324,11 @@ final class Texts {
         return "Send /start to set up EarlyBird.";
     }
 
+    /** Another resume is being read and this one waited its turn too long (issue #56). */
+    static String resumeBusy() {
+        return "Lots of resumes are being read right now. Please send yours again in a minute.";
+    }
+
     static String finishSetupFirst() {
         return "Let's finish setting up first. Send /start to pick up where you left off.";
     }
