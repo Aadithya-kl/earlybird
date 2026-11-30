@@ -21,7 +21,7 @@ class TrafficLimitsTest {
     private final AtomicLong nanos = new AtomicLong(1_000_000_000L);
     private final AdminAlerts admin = mock(AdminAlerts.class);
     private final SimpleMeterRegistry meters = new SimpleMeterRegistry();
-    private final TrafficLimits limits = new TrafficLimits(admin, meters, nanos::get);
+    private final TrafficLimits limits = new TrafficLimits(() -> admin, () -> meters, nanos::get);
 
     private MockHttpServletResponse get(String path, String cloudflareIp, String forwardedFor) throws Exception {
         MockHttpServletRequest request = new MockHttpServletRequest("GET", path);

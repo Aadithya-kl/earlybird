@@ -12,6 +12,7 @@ import java.io.IOException;
 import java.time.Duration;
 import java.util.Locale;
 import java.util.function.LongSupplier;
+import java.util.function.Supplier;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
@@ -48,11 +49,16 @@ class TrafficLimits extends OncePerRequestFilter {
             .build();
     private final Bucket pages;
     private final Bucket images;
-    private final AdminAlerts admin;
-    private final MeterRegistry meters;
+    private final Supplier<AdminAlerts> admin;
+    private final Supplier<MeterRegistry> meters;
     private final LongSupplier nanoTime;
 
-    TrafficLimits(AdminAlerts admin, MeterRegistry meters, LongSupplier nanoTime) {
+    /**
+     * The admin notifier and the meter registry are looked up when first needed, not here: servlet filters are built
+     * while the web server starts, and taking them now would bind the application's settings before tests (and
+     * anything else registered later) have added their values.
+     */
+    TrafficLimits(Supplier<AdminAlerts> admin, Supplier<MeterRegistry> meters, LongSupplier nanoTime) {
         this.admin = admin;
         this.meters = meters;
         this.nanoTime = nanoTime;
@@ -85,7 +91,7 @@ class TrafficLimits extends OncePerRequestFilter {
         if (budgetWait > 0) {
             refuse(response, 503, Math.max(60, budgetWait), kind, "everyone",
                     "EarlyBird is very busy right now. Please try again in a few minutes.");
-            admin.notifyOncePerDay("traffic-budget-" + kind.name().toLowerCase(Locale.ROOT),
+            admin.get().notifyOncePerDay("traffic-budget-" + kind.name().toLowerCase(Locale.ROOT),
                     "<b>Website traffic budget reached</b>\n"
                             + (kind == Kind.IMAGE ? "Card and logo images" : "Pages and API calls")
                             + " are being refused with 503 until the daily budget refills. It keeps the service within "
@@ -97,7 +103,7 @@ class TrafficLimits extends OncePerRequestFilter {
 
     private void refuse(HttpServletResponse response, int status, double waitSeconds, Kind kind, String scope,
             String message) throws IOException {
-        meters.counter("earlybird.web.refused", "kind", kind.name().toLowerCase(Locale.ROOT), "scope", scope).increment();
+        meters.get().counter("earlybird.web.refused", "kind", kind.name().toLowerCase(Locale.ROOT), "scope", scope).increment();
         response.setStatus(status);
         response.setHeader("Retry-After", String.valueOf((long) Math.ceil(waitSeconds)));
         response.setHeader("Cache-Control", "no-store");

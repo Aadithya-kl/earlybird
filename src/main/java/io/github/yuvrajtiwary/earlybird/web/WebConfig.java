@@ -1,11 +1,13 @@
 package io.github.yuvrajtiwary.earlybird.web;
 
+import io.github.yuvrajtiwary.earlybird.common.AdminAlerts;
 import io.github.yuvrajtiwary.earlybird.common.redis.RedisGuard;
 import io.github.yuvrajtiwary.earlybird.config.ConditionalOnRole;
 import io.github.yuvrajtiwary.earlybird.config.Role;
 import io.github.yuvrajtiwary.earlybird.enrich.GeminiBudget;
 import io.github.yuvrajtiwary.earlybird.events.KafkaMonitor;
 import io.github.yuvrajtiwary.earlybird.persistence.PublicStatsRepository;
+import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -28,11 +30,13 @@ class WebConfig {
         return new PublicData(stats, kafka, redis, gemini, clock);
     }
 
-    /** Per-address limits and daily budgets for pages, API and images (issue #56). */
+    /**
+     * Per-address limits and daily budgets for pages, API and images (issue #56). Providers, not the beans
+     * themselves: this filter is created while the web server starts, before the settings may be bound.
+     */
     @Bean
-    TrafficLimits trafficLimits(io.github.yuvrajtiwary.earlybird.common.AdminAlerts admin,
-            io.micrometer.core.instrument.MeterRegistry meters) {
-        return new TrafficLimits(admin, meters, System::nanoTime);
+    TrafficLimits trafficLimits(ObjectProvider<AdminAlerts> admin, ObjectProvider<MeterRegistry> meters) {
+        return new TrafficLimits(admin::getObject, meters::getObject, System::nanoTime);
     }
 
     /**
