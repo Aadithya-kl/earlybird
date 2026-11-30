@@ -20,6 +20,10 @@ for it. See [CONTRIBUTING.md](CONTRIBUTING.md#versions-and-the-changelog).
   - year-long caching for versioned images;
   - resumes read one at a time;
   - at most `NEW_USERS_PER_HOUR` new users an hour.
+- Crash visibility ([#54](https://github.com/yuvrajtiwary-bitmesraece/earlybird/issues/54)):
+  - the admin is told when the app restarted after dying without a clean shutdown;
+  - `/actuator/prometheus`, behind `METRICS_TOKEN`, shows memory (including resident memory), garbage collection
+    and uptime.
 - The bot has a profile photo, a short description for its profile page and shared links, and a description in an
   empty chat, so it no longer looks blank before Start
   ([#41](https://github.com/yuvrajtiwary-bitmesraece/earlybird/issues/41)).
@@ -40,6 +44,8 @@ for it. See [CONTRIBUTING.md](CONTRIBUTING.md#versions-and-the-changelog).
 - The welcome message says "hundreds of tech companies" instead of a count that had gone out of date.
 
 ### Fixed
+- Ticks left `running` when the process died are marked `failed` after 10 minutes, so tick history and the
+  failed-ticks alert see them ([#7](https://github.com/yuvrajtiwary-bitmesraece/earlybird/issues/7)).
 - Jobs asking for 2+ years no longer reach people with under a year
   ([#50](https://github.com/yuvrajtiwary-bitmesraece/earlybird/issues/50)):
   - a requirement stated late in a long posting reaches the tagger, and is read from the text if the model misses

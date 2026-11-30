@@ -187,6 +187,10 @@ Read-only, no login, no JavaScript. Times are shown in IST.
 - **Check intervals follow the jobs (issue #18).** Render's free plan includes 5 GB of outbound traffic a month, and database queries and API calls count. Checking all 342 boards every 3 minutes measured ~7 MB/h (~5.2 GB/month) for about one new job an hour. So at the start of every tick, boards with a live India or remote job in the last 7 days keep their fastest interval (3 minutes; Keka 12), and the rest are checked every 9 minutes, or less often down to every 30 when `POLLER_CHECKS_PER_HOUR` (default 3,000, ~2.9 GB/month) needs it. Intervals are whole 3-minute ticks, because a board is due at most 30 s early: a 10-minute interval would really mean 12. `ADAPTIVE_SCHEDULING=false` checks every board at its fastest interval.
 - **Failing boards back off:** the n-th failure in a row waits the board's check interval × 2^(n−1) (3, 6, 12… minutes for a 3-minute board), at most an hour. The 20th disables the board and tells the admin; maintenance re-enables it if it answers again.
 - **Admin notices** also cover 3 failed ticks in a row, and more than 20% of boards failing.
+- **Crashes are visible (issue #54).**
+  - Every start of the app is recorded in `app_runs`, and a graceful shutdown marks its run stopped. Five minutes after a start (past a deploy's overlap), a previous run that never stopped means the process died (out of memory, killed). The admin hears so, at most once a day.
+  - A tick still `running` 10 minutes after it started is marked `failed` (issue #7).
+  - `/actuator/prometheus` answers only with `Authorization: Bearer $METRICS_TOKEN`, and 404 when it's unset. It includes `process_memory_rss_bytes`, the resident memory a container's limit counts.
 - **Retention:** closed postings after 60 days, alerts after 180, processed events after 7, Telegram updates after 2, ticks after 30, and untagged descriptions after 7.
 
 ## Tests

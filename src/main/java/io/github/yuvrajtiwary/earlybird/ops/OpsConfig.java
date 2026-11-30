@@ -42,6 +42,32 @@ class OpsConfig {
         return g == null ? postgres : new RedisLock(redis.getObject(), g, postgres);
     }
 
+    /** Records each run, so one that never shut down cleanly is reported (issue #54). */
+    @Bean
+    AppRuns appRuns(io.github.yuvrajtiwary.earlybird.persistence.AppRunRepository runs, AdminNotifier admin,
+            Clock clock, ObjectProvider<org.springframework.boot.info.BuildProperties> build,
+            org.springframework.core.env.Environment environment) {
+        var info = build.getIfAvailable();
+        return new AppRuns(runs, admin, clock, info == null ? null : info.getVersion(),
+                environment.getProperty("info.app.commit"), AppRuns.SETTLE);
+    }
+
+    /**
+     * {@code /actuator/prometheus} behind {@code METRICS_TOKEN} (spec; issue #54). A filter is created while the web
+     * server starts, so it must not take the settings directly: that would bind them before the integration tests
+     * point Telegram, the boards and Gemini at their fakes. The provider resolves them on the first request.
+     */
+    @Bean
+    MetricsAccess metricsAccess(ObjectProvider<EarlyBirdProperties> properties) {
+        return new MetricsAccess(() -> properties.getObject().metricsToken());
+    }
+
+    /** Resident memory, the figure a container's memory limit counts (issue #54). */
+    @Bean
+    io.micrometer.core.instrument.binder.MeterBinder residentMemory() {
+        return MetricsAccess.residentMemory();
+    }
+
     @Bean
     QStashVerifier qstashVerifier(EarlyBirdProperties properties, Clock clock) {
         return new QStashVerifier(properties.scheduler().qstashCurrentSigningKey(),

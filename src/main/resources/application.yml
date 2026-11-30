@@ -69,7 +69,8 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        # prometheus answers only with "Authorization: Bearer $METRICS_TOKEN", and 404 while it's unset (issue #54)
+        include: health,info,prometheus
   endpoint:
     health:
       probes:
