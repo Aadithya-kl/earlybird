@@ -24,8 +24,16 @@ class TrafficLimitsTest {
     private final TrafficLimits limits = new TrafficLimits(() -> admin, () -> meters, nanos::get);
 
     private MockHttpServletResponse get(String path, String cloudflareIp, String forwardedFor) throws Exception {
+        return get(path, cloudflareIp, forwardedFor, null);
+    }
+
+    private MockHttpServletResponse get(String path, String cloudflareIp, String forwardedFor, String userAgent)
+            throws Exception {
         MockHttpServletRequest request = new MockHttpServletRequest("GET", path);
         request.setRemoteAddr("10.0.0.7"); // Render's proxy
+        if (userAgent != null) {
+            request.addHeader("User-Agent", userAgent);
+        }
         if (cloudflareIp != null) {
             request.addHeader("CF-Connecting-IP", cloudflareIp);
         }
@@ -76,6 +84,22 @@ class TrafficLimitsTest {
         assertThat(refused.getStatus()).isEqualTo(429);
         assertThat(refused.getHeader("Retry-After")).isEqualTo("10");
         assertThat(get("/stats", "203.0.113.5", null).getStatus()).isEqualTo(200); // pages have their own bucket
+    }
+
+    @Test
+    void telegramsPreviewFetcherSkipsTheAddressLimitForImagesButNotTheBudget() throws Exception {
+        String telegram = "TelegramBot (like TwitterBot)";
+        int images = (int) TrafficLimits.IMAGES_FOR_EVERYONE.capacity();
+        for (int i = 0; i < images; i++) { // a burst of new alerts, each with a new logo, all from one address
+            assertThat(get("/logos/company-" + i + ".png?v=1", "149.154.161.10", null, telegram).getStatus())
+                    .as("logo %d", i + 1).isEqualTo(200);
+        }
+        assertThat(get("/logos/one-more.png?v=1", "149.154.161.10", null, telegram).getStatus()).isEqualTo(503);
+
+        for (int i = 0; i < 60; i++) { // pages: the per-address limit still applies to it
+            get("/", "149.154.161.10", null, telegram);
+        }
+        assertThat(get("/", "149.154.161.10", null, telegram).getStatus()).isEqualTo(429);
     }
 
     @Test

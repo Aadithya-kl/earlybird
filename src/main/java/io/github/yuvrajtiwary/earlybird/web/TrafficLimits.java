@@ -21,9 +21,11 @@ import org.springframework.web.filter.OncePerRequestFilter;
  *
  * <ul>
  *   <li><b>Per address:</b> pages and API a burst of 60, then 1 a second; images a burst of 30, then 1 every 10
- *       seconds (only Telegram's preview fetcher needs them, once per URL). Over that: 429 with Retry-After. The
- *       address is {@code CF-Connecting-IP}, set by Render's Cloudflare edge, else the first
- *       {@code X-Forwarded-For} entry.
+ *       seconds. Over that: 429 with Retry-After. The address is {@code CF-Connecting-IP}, set by Render's
+ *       Cloudflare edge, else the first {@code X-Forwarded-For} entry.
+ *   <li><b>Telegram's preview fetcher</b> skips the per-address limit for images: it downloads every new card and
+ *       logo, from a few addresses, and a burst of new alerts would otherwise lose their logos. Its images still
+ *       count toward the budget below, so pretending to be it gains nothing over using many addresses.
  *   <li><b>For everyone together:</b> budgets sized to the bandwidth, about 20,000 page views and 500 images a day
  *       with bursts on top. Past them: 503, and the admin hears once a day.
  *   <li><b>Never limited:</b> Telegram's webhook (secret-checked), {@code /internal/*} (QStash-signed) and
@@ -78,13 +80,15 @@ class TrafficLimits extends OncePerRequestFilter {
             throws ServletException, IOException {
         Kind kind = kindOf(request.getRequestURI());
         long now = nanoTime.getAsLong();
-        String address = clientAddress(request);
-        Bucket mine = perAddress.get(kind + " " + address,
-                key -> new Bucket(kind == Kind.IMAGE ? IMAGE_PER_ADDRESS : PAGE_PER_ADDRESS, now));
-        double wait = mine.take(now);
-        if (wait > 0) {
-            refuse(response, 429, wait, kind, "address", "Too many requests from your address. Please slow down.");
-            return;
+        if (!(kind == Kind.IMAGE && isTelegramPreview(request))) {
+            String address = clientAddress(request);
+            Bucket mine = perAddress.get(kind + " " + address,
+                    key -> new Bucket(kind == Kind.IMAGE ? IMAGE_PER_ADDRESS : PAGE_PER_ADDRESS, now));
+            double wait = mine.take(now);
+            if (wait > 0) {
+                refuse(response, 429, wait, kind, "address", "Too many requests from your address. Please slow down.");
+                return;
+            }
         }
         Bucket everyone = kind == Kind.IMAGE ? images : pages;
         double budgetWait = everyone.take(now);
@@ -113,6 +117,12 @@ class TrafficLimits extends OncePerRequestFilter {
 
     static Kind kindOf(String path) {
         return path.startsWith("/cards/") || path.startsWith("/logos/") ? Kind.IMAGE : Kind.PAGE;
+    }
+
+    /** Telegram's link-preview fetcher, which sends {@code TelegramBot (like TwitterBot)}. */
+    static boolean isTelegramPreview(HttpServletRequest request) {
+        String agent = request.getHeader("User-Agent");
+        return agent != null && agent.startsWith("TelegramBot");
     }
 
     /** The visitor's address: Cloudflare's header first (it overwrites any the client sent), then the proxy's. */
