@@ -42,6 +42,18 @@ class OpsConfig {
         return g == null ? postgres : new RedisLock(redis.getObject(), g, postgres);
     }
 
+    /** {@code /actuator/prometheus} behind {@code METRICS_TOKEN} (spec; issue #54). */
+    @Bean
+    MetricsAccess metricsAccess(EarlyBirdProperties properties) {
+        return new MetricsAccess(properties.metricsToken());
+    }
+
+    /** Resident memory, the figure a container's memory limit counts (issue #54). */
+    @Bean
+    io.micrometer.core.instrument.binder.MeterBinder residentMemory() {
+        return MetricsAccess.residentMemory();
+    }
+
     @Bean
     QStashVerifier qstashVerifier(EarlyBirdProperties properties, Clock clock) {
         return new QStashVerifier(properties.scheduler().qstashCurrentSigningKey(),

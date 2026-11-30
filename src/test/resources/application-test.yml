@@ -16,6 +16,8 @@ earlybird:
     qstash-current-signing-key: sig_test_current_0123456789abcdef
     qstash-next-signing-key: sig_test_next_0123456789abcdef
   db-schema: earlybird
+  # /actuator/prometheus answers only with this as a bearer token (issue #54; HealthIT).
+  metrics-token: test-metrics-token
   public-base-url: https://earlybird.test
   telegram:
     bot-token: "123456:test-token"
