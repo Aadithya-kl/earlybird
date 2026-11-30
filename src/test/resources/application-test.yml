@@ -16,6 +16,8 @@ earlybird:
     qstash-current-signing-key: sig_test_current_0123456789abcdef
     qstash-next-signing-key: sig_test_next_0123456789abcdef
   db-schema: earlybird
+  # /actuator/prometheus answers only with this as a bearer token (issue #54; HealthIT).
+  metrics-token: test-metrics-token
   public-base-url: https://earlybird.test
   telegram:
     bot-token: "123456:test-token"
@@ -33,3 +35,11 @@ earlybird:
   tagging:
     # Tests call TaggingWorker.drain() themselves, so nothing is tagged behind their back.
     background: false
+
+management:
+  prometheus:
+    metrics:
+      export:
+        # Spring Boot's test support turns metrics export off (management.defaults.metrics.export.enabled=false).
+        # Production exports to Prometheus, and HealthIT checks /actuator/prometheus, so turn that one back on.
+        enabled: true
