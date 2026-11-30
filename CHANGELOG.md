@@ -58,7 +58,7 @@ for it. See [CONTRIBUTING.md](CONTRIBUTING.md#versions-and-the-changelog).
   - a stated minimum now decides even when a posting is also tagged fresher-friendly.
 - Locations such as "Indianapolis, IN" and "Indiana, United States" no longer count as India, so nightly catch-up
   doesn't spend Gemini calls on them and they don't make a board's checks more frequent
-  ([#24](https://github.com/yuvrajtiwary-bitmesraece/earlybird/issues/24)).
+  ([#24](https://github.com/yuvrajtiwary-bitmesraece/earlybird/issues/24); thanks @Aadithya-kl).
 
 ## [1.2.0] - 2026-11-29
 
