@@ -227,6 +227,7 @@ Read-only, no login, no JavaScript. Times are shown in IST.
 | 2026-11-27 | Website against the dev database | All pages 200; largest 22 KB before gzip; API numbers matched independent SQL (130 boards, 582 postings in 24 h, per-day counts, top companies) | Laptop, web role only |
 | 2026-11-27 | Kafka unreachable at startup | App started (14.6 s), health `DEGRADED`, readiness `UP`, one log line per outage | Laptop, Kafka pointed at a closed port |
 | 2026-11-29 | Outbound bandwidth, every board every 3 minutes | ~7 MB/h (~5.2 GB/month, over the 5 GB free allowance): ~5,550 board checks/h at ~1.3 KB each, finding ~1 new job/h; 18 of 342 boards had a live India or remote job in the last week | Production: Render Metrics + the `ticks` table |
+| 2026-11-30 | Memory 3–5 min after a deploy | 292 MB resident; heap 61 MB used of 108 MB committed (ceiling 298 MB); metaspace 94 MB, class space 13 MB, code cache 15 MB; 51 threads; GC overhead 1.3%. The heap ceiling plus ~120 MB outside it could pass 512 MB, so it went down to 40% ([#63](https://github.com/yuvrajtiwary-bitmesraece/earlybird/issues/63)) | Production, `/actuator/prometheus`, `MaxRAMPercentage=60` |
 
 Production figures (Render, 0.1 CPU / 512 MB) will be added in Block 8.
 
