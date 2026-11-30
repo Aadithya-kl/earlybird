@@ -97,7 +97,10 @@ public record EarlyBirdProperties(
         }
     }
 
-    /** @param apiBaseUrl overridden only by tests, which point it at a fake Telegram */
+    /**
+     * @param apiBaseUrl     overridden only by tests, which point it at a fake Telegram
+     * @param newUsersPerHour how many new users /start lets in an hour, all together (issue #56)
+     */
     public record Telegram(
             String botToken,
             String botUsername,
@@ -105,13 +108,15 @@ public record EarlyBirdProperties(
             String webhookSecret,
             Long adminChatId,
             int globalRatePerSec,
-            @DefaultValue("https://api.telegram.org") URI apiBaseUrl) {
+            @DefaultValue("https://api.telegram.org") URI apiBaseUrl,
+            @DefaultValue("60") int newUsersPerHour) {
 
         @Override
         public String toString() {
             return "Telegram[botToken=" + mask(botToken) + ", botUsername=" + botUsername + ", mode=" + mode
                     + ", webhookSecret=" + mask(webhookSecret) + ", adminChatId=" + adminChatId
-                    + ", globalRatePerSec=" + globalRatePerSec + ", apiBaseUrl=" + apiBaseUrl + "]";
+                    + ", globalRatePerSec=" + globalRatePerSec + ", apiBaseUrl=" + apiBaseUrl
+                    + ", newUsersPerHour=" + newUsersPerHour + "]";
         }
     }
 
@@ -243,6 +248,9 @@ public record EarlyBirdProperties(
         }
         if (telegram.globalRatePerSec() < 1 || telegram.globalRatePerSec() > 30) {
             p.add("TELEGRAM_GLOBAL_RATE_PER_SEC must be between 1 and 30 (Telegram's bulk limit is about 30/s)");
+        }
+        if (telegram.newUsersPerHour() < 1) {
+            p.add("NEW_USERS_PER_HOUR must be at least 1");
         }
 
         // Gemini

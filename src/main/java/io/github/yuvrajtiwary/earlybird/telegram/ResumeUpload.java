@@ -14,8 +14,11 @@ import io.github.yuvrajtiwary.earlybird.telegram.api.TelegramApi;
 import io.github.yuvrajtiwary.earlybird.telegram.api.TelegramException;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.time.Duration;
 import java.util.HexFormat;
 import java.util.Locale;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -36,9 +39,18 @@ class ResumeUpload {
     private final ResumeAnalyzer analyzer;
     private final ProfileFlows flows;
     private final Cards cards;
+    private final Semaphore oneAtATime;
+    private final Duration waitForTurn;
 
     ResumeUpload(TelegramApi api, SessionStore sessions, ProfileService profiles, ResumeAnalyzer analyzer,
             ProfileFlows flows, Cards cards) {
+        this(api, sessions, profiles, analyzer, flows, cards, new Semaphore(1), Duration.ofSeconds(30));
+    }
+
+    ResumeUpload(TelegramApi api, SessionStore sessions, ProfileService profiles, ResumeAnalyzer analyzer,
+            ProfileFlows flows, Cards cards, Semaphore oneAtATime, Duration waitForTurn) {
+        this.oneAtATime = oneAtATime;
+        this.waitForTurn = waitForTurn;
         this.api = api;
         this.cards = cards;
         this.sessions = sessions;
@@ -71,14 +83,37 @@ class ResumeUpload {
             api.sendMessage(chatId, "That file is over 5 MB. Please send a smaller PDF.", null);
             return;
         }
-        api.sendMessage(chatId, "📄 Reading your resume…", null);
+        // Issue #56: one resume at a time. Each is up to 5 MB, downloaded and parsed in memory on a 512 MB
+        // instance, so a burst of uploads must queue rather than stack up; one waiting too long is asked to retry.
+        boolean entered;
+        try {
+            entered = oneAtATime.tryAcquire(waitForTurn.toMillis(), TimeUnit.MILLISECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return;
+        }
+        if (!entered) {
+            log.info("Resume from user {} turned away: another one was being read", user.id());
+            api.sendMessage(chatId, Texts.resumeBusy(), null);
+            return;
+        }
+        try {
+            read(user, session, doc, chatId);
+        } finally {
+            oneAtATime.release();
+        }
+    }
+
+    private void read(User user, Session session, Document doc, long chatId) {
+        // One message: this notice becomes the result, or the problem (issue #45).
+        Message reading = api.sendMessage(chatId, "📄 Reading your resume…", null);
 
         byte[] bytes;
         try {
             bytes = api.downloadFile(api.getFile(doc.fileId()).filePath(), MAX_BYTES);
         } catch (TelegramException e) {
             log.warn("Resume download failed for user {}: {}", user.id(), e.getMessage());
-            api.sendMessage(chatId, "I couldn't download that file from Telegram. Please send it again.", null);
+            reply(chatId, reading, "I couldn't download that file from Telegram. Please send it again.", null);
             return;
         }
         String sha256 = sha256(bytes);
@@ -88,26 +123,36 @@ class ResumeUpload {
         String card = session.state() == State.ONBOARDING_RESUME ? null : cards.url(Card.SKILLS);
         if (sha256.equals(profile.resumeSha256())) {
             // same file: no second Gemini call
-            api.sendMessage(chatId, Texts.sameResume(profile), null, card);
+            reply(chatId, reading, Texts.sameResume(profile), card);
         } else {
             ResumeFacts facts;
             try {
                 facts = analyzer.analyze(bytes);
             } catch (ResumeException e) {
                 log.info("Resume not read for user {}: {}", user.id(), e.reason());
-                api.sendMessage(chatId, Texts.resumeProblem(e.reason()), null);
+                reply(chatId, reading, Texts.resumeProblem(e.reason()), null);
                 return; // stay in this step: they can send another file or skip
             }
             profiles.applyResume(user.id(), facts, sha256);
             log.info("Resume read for user {}: {} skills", user.id(), facts.skills().size());
-            api.sendMessage(chatId, Texts.resumeRead(facts, profile.yearsExperience()), null, card);
+            reply(chatId, reading, Texts.resumeRead(facts, profile.yearsExperience()), card);
         }
 
         if (session.state() == State.ONBOARDING_RESUME) {
-            flows.finish(user, chatId); // sends recent matches too
+            flows.finish(user, chatId, session); // sends recent matches too
         } else {
             sessions.save(user.id(), Session.idle());
             flows.sendRecentMatches(user); // new skills can mean new matches
+        }
+    }
+
+    /** Turns the "Reading your resume…" notice into {@code html}; sends it new if that edit fails. */
+    private void reply(long chatId, Message reading, String html, String card) {
+        try {
+            api.editMessageText(chatId, reading.messageId(), html, null, card);
+        } catch (TelegramException e) {
+            log.debug("Could not edit the reading notice: {}", e.getMessage());
+            api.sendMessage(chatId, html, null, card);
         }
     }
 

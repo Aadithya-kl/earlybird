@@ -22,6 +22,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
+import java.util.regex.Pattern;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
@@ -69,7 +70,7 @@ public class JobTagger {
             item.put("title", p.title());
             item.put("company", p.company());
             item.put("location", p.locationRaw() == null ? "" : p.locationRaw());
-            item.put("description", HtmlText.truncate(p.descriptionText() == null ? "" : p.descriptionText(), MAX_DESCRIPTION));
+            item.put("description", forModel(p.descriptionText()));
             input.add(item);
         }
         JsonNode answer = gemini.generateJson(new GeminiClient.Request(
@@ -92,11 +93,79 @@ public class JobTagger {
                 .replace("{vocabulary}", String.join(", ", vocabulary.canonicalNames()));
     }
 
+    /**
+     * What the model reads of a description: up to {@link #MAX_DESCRIPTION} characters. Requirements usually come
+     * after the introduction, so when the text is longer, the sentences stating required experience from the rest
+     * are kept, within the same budget (issue #50).
+     */
+    static String forModel(String description) {
+        String text = description == null ? "" : description;
+        if (text.length() <= MAX_DESCRIPTION) {
+            return text;
+        }
+        int head = MAX_DESCRIPTION - REQUIREMENTS_ROOM;
+        StringBuilder later = new StringBuilder();
+        for (String sentence : experienceSentences(text.substring(head))) {
+            if (later.length() + sentence.length() + 1 > REQUIREMENTS_ROOM - LATER_LABEL.length()) {
+                break;
+            }
+            later.append(later.isEmpty() ? "" : " ").append(sentence);
+        }
+        return later.isEmpty()
+                ? HtmlText.truncate(text, MAX_DESCRIPTION)
+                : HtmlText.truncate(text, head) + LATER_LABEL + later;
+    }
+
+    static final int REQUIREMENTS_ROOM = 400;
+    private static final String LATER_LABEL = "\n\nExperience asked for later in the posting: ";
+    private static final Pattern SENTENCE_BREAK = Pattern.compile("(?<=[.!?])\\s+|\\n+|\\s*[•·▪◦\\uFFFD]\\s*|;\\s*");
+    private static final Pattern EXPERIENCE = Pattern.compile("\\bexp(?:erience[ds]?|\\.)?\\b", Pattern.CASE_INSENSITIVE);
+    /** Sentences about the company, not the candidate: "we have 20 years of experience serving clients". */
+    private static final Pattern ABOUT_THE_COMPANY = Pattern.compile(
+            "\\b(?:we|our|us|founded|company|clients|customers)\\b", Pattern.CASE_INSENSITIVE);
+
+    /** Sentences that ask the candidate for a number of years of experience, in order. */
+    static List<String> experienceSentences(String text) {
+        List<String> found = new ArrayList<>();
+        for (String part : SENTENCE_BREAK.split(text)) {
+            String sentence = part.strip();
+            if (!sentence.isEmpty() && sentence.length() <= 300 && EXPERIENCE.matcher(sentence).find()
+                    && !ABOUT_THE_COMPANY.matcher(sentence).find()
+                    && FallbackTagger.years(sentence).min() != null) {
+                found.add(sentence);
+            }
+        }
+        return found;
+    }
+
+    /** The years the first experience sentence asks for, or none: a check on the model (issue #50). */
+    static FallbackTagger.Years statedExperience(String text) {
+        if (text != null) {
+            for (String sentence : experienceSentences(text)) {
+                FallbackTagger.Years years = FallbackTagger.years(sentence);
+                if (years.min() != null && years.min() <= 15) {
+                    return years;
+                }
+            }
+        }
+        return new FallbackTagger.Years(null, null);
+    }
+
     PostingTags toTags(JsonNode item, Posting p, Instant now) {
         Double min = years(item.path("min_years"));
         Double max = years(item.path("max_years"));
+        boolean fresherFriendly = item.path("fresher_friendly").asBoolean(false);
+        if (min == null) {
+            // The model found no years, yet the posting states them: it missed them, or never saw them (issue #50).
+            FallbackTagger.Years stated = statedExperience(p.descriptionText());
+            min = stated.min();
+            max = stated.max();
+        }
         if (min != null && max != null && max < min) {
             max = null;
+        }
+        if (min != null && min >= 2) {
+            fresherFriendly = false; // asking for two years or more isn't open to freshers, whatever the wording
         }
         List<String> skills = new ArrayList<>();
         item.path("skills").forEach(s -> skills.add(s.asString("")));
@@ -119,7 +188,7 @@ public class JobTagger {
                 enumOr(RoleCategory.class, item.path("role_category"), RoleCategory.OTHER),
                 enumOr(Seniority.class, item.path("seniority"), Seniority.UNKNOWN),
                 min, max,
-                item.path("fresher_friendly").asBoolean(false),
+                fresherFriendly,
                 enumOr(EmploymentType.class, item.path("employment_type"), EmploymentType.UNKNOWN),
                 enumOr(WorkMode.class, item.path("work_mode"), WorkMode.UNKNOWN),
                 enumOr(RemoteScope.class, item.path("remote_scope"), RemoteScope.UNKNOWN),

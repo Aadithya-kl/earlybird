@@ -26,8 +26,10 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.info.BuildProperties;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 /**
@@ -38,6 +40,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 class WebIT {
 
 
+    @Autowired ObjectProvider<BuildProperties> buildProperties;
     @Autowired PublicStatsRepository stats;
     @Autowired PublicData data;
     @Autowired BoardRepository boards;
@@ -164,7 +167,13 @@ class WebIT {
         }
         assertThat(get("/").body()).contains("boards checked", "https://t.me/EarlyBirdTestBot");
         assertThat(get("/stats").body()).contains("<svg").containsPattern("(<rect[^>]*class=\"bar[^\"]*\"[^>]*>[\\s\\S]*?){28}");
-        assertThat(get("/status").body()).contains("Database", "OK", "not used (in-process event bus)");
+        HttpResponse<String> status = get("/status");
+        assertThat(status.body()).contains("Database", "OK", "not used (in-process event bus)")
+                .doesNotContain(WebController.GITHUB + "/commit/");
+        BuildProperties build = buildProperties.getIfAvailable();
+        if (build != null) {
+            assertThat(status.body()).contains("Version", build.getVersion());
+        }
     }
 
     @Test
@@ -179,6 +188,17 @@ class WebIT {
         assertThat(cors.statusCode()).isEqualTo(200);
         assertThat(cors.headers().firstValue("Access-Control-Allow-Origin")).hasValue("*");
         assertThat(cors.body()).startsWith("[");
+    }
+
+    /** Issue #56: card and logo URLs carry ?v=, so they're cached for a year; the stylesheet for a day. */
+    @Test
+    void versionedImagesAreCachedForAYear() throws Exception {
+        HttpResponse<String> card = get("/cards/welcome.png?v=2");
+        assertThat(card.statusCode()).isEqualTo(200);
+        assertThat(card.headers().firstValue("Cache-Control")).get().asString()
+                .contains("max-age=31536000", "public", "immutable");
+        assertThat(get("/style.css").headers().firstValue("Cache-Control")).get().asString()
+                .contains("max-age=86400").doesNotContain("immutable");
     }
 
     private HttpResponse<String> get(String path, String... headers) throws Exception {

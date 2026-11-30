@@ -270,11 +270,14 @@ Rules:
 - **Experience:**
   - Pass if `fresher_friendly`, or `min_years ≤ user_years + 1`, or `min_years` is null and seniority is intern, new_grad, junior or unknown.
   - Fail if seniority is senior or staff_plus, or `min_years ≥ user_years + 2`.
+  - *Note (2026-11-30, issue #50):* a stated `min_years` now decides on its own. The posting passes only if `min_years ≤ user_years + 1`, even when it is also tagged `fresher_friendly`. `fresher_friendly` counts only when no years are stated.
+    - Why: a posting asking "2-3 years" was tagged fresher-friendly and reached a user with under a year.
+    - The tagger also no longer loses requirements stated late in a long description. It keeps the sentences that ask for years of experience within the text the model reads. If the model still returns no years, the stated ones are taken from the text, and a posting asking 2+ years isn't fresher-friendly.
 - **Employment:** full-time always matches; internships only if the user opted in.
 
 **Score (0–100):**
 - `skill_ratio` = |job skills ∩ user skills| / |job skills|, using the job's top 12 skills (0.5 if the job lists none)
-- `exp_fit` = 1.0 if fresher_friendly or `min_years ≤ user_years`; 0.7 if unknown or `min_years = user_years + 1`
+- `exp_fit` = 1.0 if fresher_friendly or `min_years ≤ user_years`; 0.7 if unknown or `min_years = user_years + 1` (since issue #50, fresher_friendly gives 1.0 only when no years are stated)
 - `loc_fit` = 1.0 for an exact city or remote match; 0.8 for a city-group or hybrid match
 - `score = round(100 × (0.65 × skill_ratio + 0.20 × exp_fit + 0.15 × loc_fit))`
 
@@ -399,6 +402,7 @@ Rules:
 Settings:
 - Enable virtual threads: `spring.threads.virtual.enabled=true`.
 - JVM settings for Render free, in the Dockerfile's `JAVA_TOOL_OPTIONS`; measure and tune: `-XX:MaxRAMPercentage=60 -XX:+UseSerialGC -XX:MaxMetaspaceSize=160m -XX:ReservedCodeCacheSize=48m -Xss512k -XX:+ExitOnOutOfMemoryError`. Consider `-XX:TieredStopAtLevel=1`, which means less JIT work on a tenth of a CPU. Keep thread pools small.
+  - *Note 2026-11-30 (issue #63):* measured in production, the process sat at 292 MB resident with ~120 MB outside the heap, so a 60% heap (298 MB) could push it past 512 MB, where Render kills the container. Now `-XX:MaxRAMPercentage=40 -XX:MaxDirectMemorySize=64m` plus `MALLOC_ARENA_MAX=2`; `TieredStopAtLevel=1` is in use.
 - Record measured startup time and memory use in the README.
 
 ---

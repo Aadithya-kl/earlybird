@@ -137,6 +137,10 @@ class MatchRulesTest {
         "SENIOR,    0,    true,  0,   null",    // senior always fails
         "STAFF_PLUS, null, false, 2.5, null",
         "MID,       3,    false, 2.5, 0.7",
+        // Issue #50: a stated minimum decides, even when the posting is also tagged fresher-friendly.
+        "JUNIOR,    2,    true,  0.5, null",    // "2-3 years" for someone under a year: fail
+        "JUNIOR,    1,    true,  0.5, 0.7",     // one year asked, half a year had: partial fit, not a full one
+        "MID,       null, true,  0,   1.0",     // fresher-friendly with no years stated still fits fully
     })
     void experienceRules(Seniority seniority, Double min, boolean fresher, double userYears, Double fit) {
         PostingTags j = job(seniority, min, fresher, EmploymentType.FULL_TIME, WorkMode.ONSITE, RemoteScope.UNKNOWN,

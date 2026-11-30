@@ -43,6 +43,7 @@ public final class Cities {
     /**
      * Every name this class knows, old and new spellings alike ("bangalore", "bengaluru", "new delhi"), lower case
      * and sorted. {@code CatchUp.INDIA_LOCATION} is built from these, so the two lists can't drift apart (issue #33).
+     * That also makes every alias decide what counts as India: add Indian places only, spelled with letters and spaces.
      */
     public static List<String> names() {
         return List.copyOf(new TreeSet<>(ALIASES.keySet()));
