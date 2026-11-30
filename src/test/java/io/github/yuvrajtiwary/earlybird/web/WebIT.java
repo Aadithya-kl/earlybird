@@ -181,6 +181,17 @@ class WebIT {
         assertThat(cors.body()).startsWith("[");
     }
 
+    /** Issue #56: card and logo URLs carry ?v=, so they're cached for a year; the stylesheet for a day. */
+    @Test
+    void versionedImagesAreCachedForAYear() throws Exception {
+        HttpResponse<String> card = get("/cards/welcome.png?v=2");
+        assertThat(card.statusCode()).isEqualTo(200);
+        assertThat(card.headers().firstValue("Cache-Control")).get().asString()
+                .contains("max-age=31536000", "public", "immutable");
+        assertThat(get("/style.css").headers().firstValue("Cache-Control")).get().asString()
+                .contains("max-age=86400").doesNotContain("immutable");
+    }
+
     private HttpResponse<String> get(String path, String... headers) throws Exception {
         var request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path)).GET();
         for (int i = 0; i < headers.length; i += 2) {

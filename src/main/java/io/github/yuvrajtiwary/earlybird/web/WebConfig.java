@@ -28,6 +28,36 @@ class WebConfig {
         return new PublicData(stats, kafka, redis, gemini, clock);
     }
 
+    /** Per-address limits and daily budgets for pages, API and images (issue #56). */
+    @Bean
+    TrafficLimits trafficLimits(io.github.yuvrajtiwary.earlybird.common.AdminAlerts admin,
+            io.micrometer.core.instrument.MeterRegistry meters) {
+        return new TrafficLimits(admin, meters, System::nanoTime);
+    }
+
+    /**
+     * Card and logo URLs carry {@code ?v=}, and a changed picture gets a new version, so browsers and edges may keep
+     * them for a year; the stylesheet for a day (issue #56).
+     */
+    @Bean
+    org.springframework.web.servlet.config.annotation.WebMvcConfigurer staticCaching() {
+        return new org.springframework.web.servlet.config.annotation.WebMvcConfigurer() {
+            @Override
+            public void addResourceHandlers(
+                    org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry registry) {
+                var year = org.springframework.http.CacheControl.maxAge(java.time.Duration.ofDays(365))
+                        .cachePublic().immutable();
+                registry.addResourceHandler("/cards/**").addResourceLocations("classpath:/static/cards/")
+                        .setCacheControl(year);
+                registry.addResourceHandler("/logos/**").addResourceLocations("classpath:/static/logos/")
+                        .setCacheControl(year);
+                registry.addResourceHandler("/style.css").addResourceLocations("classpath:/static/")
+                        .setCacheControl(org.springframework.http.CacheControl.maxAge(java.time.Duration.ofDays(1))
+                                .cachePublic());
+            }
+        };
+    }
+
     /**
      * Spec 3.12's headers on every response. The CSP allows only this site's own files: no inline scripts or
      * styles, no external fonts or trackers, and no framing (clickjacking).
