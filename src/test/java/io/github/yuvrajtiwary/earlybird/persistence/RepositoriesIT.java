@@ -451,4 +451,42 @@ class RepositoriesIT {
         assertThat(boards.findDue(Instant.now(), 2)).extracting(Board::id).containsExactly(oldest.id(), middle.id());
         assertThat(boards.findDue(Instant.now(), 3)).extracting(Board::id).contains(newest.id());
     }
+
+    @Autowired AppRunRepository appRuns;
+
+    /** Issue #7: a tick whose process died is marked failed once it is clearly orphaned; a live one is left alone. */
+    @Test
+    void orphanedTicksAreMarkedFailed() {
+        Instant now = Instant.now();
+        long orphan = ticks.start(now.minus(Duration.ofMinutes(30)));
+        long live = ticks.start(now.minusSeconds(30));
+
+        assertThat(ticks.failOrphans(now.minus(Duration.ofMinutes(10)), now)).isPositive();
+
+        assertThat(ticks.findById(orphan)).get().satisfies(t -> {
+            assertThat(t.status()).isEqualTo(TickRepository.Status.FAILED);
+            assertThat(t.finishedAt()).isNotNull();
+        });
+        assertThat(ticks.findById(live)).get().extracting(TickRepository.Tick::status)
+                .isEqualTo(TickRepository.Status.RUNNING);
+    }
+
+    /** Issue #54: a run left without a clean stop is found and counted; a graceful stop marks it. */
+    @Test
+    void runsWithoutACleanShutdownAreFoundAndCounted() {
+        Instant now = Instant.now().truncatedTo(java.time.temporal.ChronoUnit.SECONDS);
+        long earlier = appRuns.start(now.minusSeconds(600), "1.2.0", "aaaaaaa");
+        long current = appRuns.start(now, "1.2.0", "bbbbbbb");
+
+        assertThat(appRuns.previous(current)).get().satisfies(run -> {
+            assertThat(run.id()).isEqualTo(earlier);
+            assertThat(run.stoppedAt()).isNull();
+        });
+        int before = appRuns.endedWithoutShutdown(now.minusSeconds(3600), current);
+        appRuns.stop(earlier, now);
+
+        assertThat(appRuns.previous(current)).get().extracting(AppRunRepository.AppRun::stoppedAt).isEqualTo(now);
+        assertThat(appRuns.endedWithoutShutdown(now.minusSeconds(3600), current)).isEqualTo(before - 1);
+        appRuns.stop(current, now); // leave nothing behind that looks like a crash
+    }
 }

@@ -72,7 +72,8 @@ If a setting is missing or wrong, startup stops with a list of every problem, ea
 - **Before Start:** the bot has a profile photo (the logo: a bird crossing the sun as it rises behind snowy peaks, mirrored in a lake), a short description for its profile page and shared links, and a description in an empty chat. The two descriptions live in `Texts` and are published at startup with the command menu, only when they've changed. The photo and the empty-chat picture are drawn by `scripts/cards/OnboardingCards.java` into `docs/brand/` and applied once ([how](scripts/cards/README.md#the-bots-profile)).
 - **Onboarding:** `/start` sends a welcome card with one button, **Set up my alerts**. The five steps then happen in that one message: roles, locations, experience, internships, and an optional resume PDF. Each answer edits the message into the next step, which has « Back from step 2 and shows the answers so far. Skipping the resume turns the message into "all set", which says whether open jobs that already match are on their way. Progress is stored in `bot_sessions`, so a restart mid-way loses nothing.
 - **Commands:** `/jobs` (your top 5 open matches right now, with direct links), `/prefs`, `/skills` (`add Kafka, Docker` / `remove PHP`), `/upload`, `/pause`, `/unpause`, `/stats`, `/delete`, `/help`, `/cancel`. The admin chat also has `/admin` and `/admin_tick`.
-- **Resumes:** the PDF is read in memory (first 5 pages). Emails, phone numbers, links, addresses and the name line are removed, and only then is the text sent to Gemini, which extracts skills, years of full-time experience, graduation year and suggested roles. Only those facts and the file's SHA-256 are kept; the file and its text are not. The consent text is shown before every upload.
+- **Resumes:** the PDF is read in memory (first 5 pages). Emails, phone numbers, links, addresses and the name line are removed, and only then is the text sent to Gemini, which extracts skills, years of full-time experience, graduation year and suggested roles. Only those facts and the file's SHA-256 are kept; the file and its text are not. The consent text is shown before every upload. Resumes are read one at a time; one that waits 30 seconds for its turn is asked to try again in a minute (issue #56).
+- **New users:** at most `NEW_USERS_PER_HOUR` (default 60) join in an hour, all together. Past that, `/start` asks them to come back in an hour, and nothing is stored about them (issue #56).
 - **Header cards:** the main screens open with a 1200×600 card above the text, in navy, cloud grey and alpenglow pink, with the content on frosted glass and the question or point itself as the title: welcome, the setup step in progress (with a progress bar), "all set", skills, `/prefs`, `/jobs`, `/stats`, `/help` and the evening digest. Alerts show the company's logo card instead. During setup each step's card replaces the last one in the same message. The cards are PNGs in `static/cards/`, drawn by [`scripts/cards/OnboardingCards.java`](scripts/cards/README.md), and reach Telegram as a large link preview. Telegram fetches each one once per version (`?v=`) and caches it.
 - **Production** uses a webhook (`POST /telegram/webhook`) checked with a secret header; duplicate deliveries are ignored, and each user's updates are handled in order.
 
@@ -151,6 +152,13 @@ If a setting is missing or wrong, startup stops with a list of every problem, ea
 
 Read-only, no login, no JavaScript. Times are shown in IST.
 
+**Limits (issue #56).** The service runs on Render's free plan, which suspends it past 5 GB of outbound traffic a month. So:
+- **Per address:** pages and the API allow a burst of 60, then 1 a second. Card and logo images allow a burst of 30, then 1 every 10 seconds. Over that: `429` with `Retry-After`. Telegram's preview fetcher, which downloads each new card and logo, skips the image limit but counts toward the daily budget, so a burst of alerts keeps its logos.
+- **Everyone together:** about 20,000 page views and 500 images a day, with bursts on top. Past that: `503`, and the admin is told once a day.
+- **Never limited:** Telegram's webhook, `/internal/*` and `/actuator/*`.
+- **Caching:** versioned images are cached for a year (`immutable`), and the stylesheet for a day.
+- **Counts:** refusals show in `/actuator/prometheus` as `earlybird_web_refused_total`.
+
 | Page | Shows |
 |---|---|
 | `/` | the pitch, 3 steps, Open in Telegram, and live numbers: boards checked, new postings in 24 h, alerts in 7 days, p95 delivery time |
@@ -179,6 +187,10 @@ Read-only, no login, no JavaScript. Times are shown in IST.
 - **Check intervals follow the jobs (issue #18).** Render's free plan includes 5 GB of outbound traffic a month, and database queries and API calls count. Checking all 342 boards every 3 minutes measured ~7 MB/h (~5.2 GB/month) for about one new job an hour. So at the start of every tick, boards with a live India or remote job in the last 7 days keep their fastest interval (3 minutes; Keka 12), and the rest are checked every 9 minutes, or less often down to every 30 when `POLLER_CHECKS_PER_HOUR` (default 3,000, ~2.9 GB/month) needs it. Intervals are whole 3-minute ticks, because a board is due at most 30 s early: a 10-minute interval would really mean 12. `ADAPTIVE_SCHEDULING=false` checks every board at its fastest interval.
 - **Failing boards back off:** the n-th failure in a row waits the board's check interval × 2^(n−1) (3, 6, 12… minutes for a 3-minute board), at most an hour. The 20th disables the board and tells the admin; maintenance re-enables it if it answers again.
 - **Admin notices** also cover 3 failed ticks in a row, and more than 20% of boards failing.
+- **Crashes are visible (issue #54).**
+  - Every start of the app is recorded in `app_runs`, and a graceful shutdown marks its run stopped. Five minutes after a start (past a deploy's overlap), a previous run that never stopped means the process died (out of memory, killed). The admin hears so, at most once a day.
+  - A tick still `running` 10 minutes after it started is marked `failed` (issue #7).
+  - `/actuator/prometheus` answers only with `Authorization: Bearer $METRICS_TOKEN`, and 404 when it's unset. It includes `process_memory_rss_bytes`, the resident memory a container's limit counts.
 - **Retention:** closed postings after 60 days, alerts after 180, processed events after 7, Telegram updates after 2, ticks after 30, and untagged descriptions after 7.
 
 ## Tests
@@ -215,6 +227,7 @@ Read-only, no login, no JavaScript. Times are shown in IST.
 | 2026-11-27 | Website against the dev database | All pages 200; largest 22 KB before gzip; API numbers matched independent SQL (130 boards, 582 postings in 24 h, per-day counts, top companies) | Laptop, web role only |
 | 2026-11-27 | Kafka unreachable at startup | App started (14.6 s), health `DEGRADED`, readiness `UP`, one log line per outage | Laptop, Kafka pointed at a closed port |
 | 2026-11-29 | Outbound bandwidth, every board every 3 minutes | ~7 MB/h (~5.2 GB/month, over the 5 GB free allowance): ~5,550 board checks/h at ~1.3 KB each, finding ~1 new job/h; 18 of 342 boards had a live India or remote job in the last week | Production: Render Metrics + the `ticks` table |
+| 2026-11-30 | Memory 3–5 min after a deploy | 292 MB resident; heap 61 MB used of 108 MB committed (ceiling 298 MB); metaspace 94 MB, class space 13 MB, code cache 15 MB; 51 threads; GC overhead 1.3%. The heap ceiling plus ~120 MB outside it could pass 512 MB, so it went down to 40% ([#63](https://github.com/yuvrajtiwary-bitmesraece/earlybird/issues/63)) | Production, `/actuator/prometheus`, `MaxRAMPercentage=60` |
 
 Production figures (Render, 0.1 CPU / 512 MB) will be added in Block 8.
 

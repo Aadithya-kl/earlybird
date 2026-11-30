@@ -324,6 +324,17 @@ final class Texts {
         return "Send /start to set up EarlyBird.";
     }
 
+    /** Past the hourly ceiling on new users (issue #56). */
+    static String newUsersFull() {
+        return "<b>EarlyBird is full for the moment</b>\n"
+                + "A lot of people joined in the last hour. Please send /start again in about an hour.";
+    }
+
+    /** Another resume is being read and this one waited its turn too long (issue #56). */
+    static String resumeBusy() {
+        return "Lots of resumes are being read right now. Please send yours again in a minute.";
+    }
+
     static String finishSetupFirst() {
         return "Let's finish setting up first. Send /start to pick up where you left off.";
     }

@@ -115,6 +115,8 @@ class EarlyBirdPropertiesTest {
                         "must use https"),
                 arguments("send rate above Telegram's limit",
                         new String[] {"earlybird.telegram.global-rate-per-sec=31"}, "TELEGRAM_GLOBAL_RATE_PER_SEC"),
+                arguments("no room for new users (issue #56)",
+                        new String[] {"earlybird.telegram.new-users-per-hour=0"}, "NEW_USERS_PER_HOUR"),
                 arguments("enricher without a Gemini key", new String[] {"earlybird.gemini.api-key="},
                         "GEMINI_API_KEY"),
                 arguments("Kafka without bootstrap servers", new String[] {kafka}, "KAFKA_BOOTSTRAP_SERVERS"),
@@ -214,6 +216,7 @@ class EarlyBirdPropertiesTest {
                     assertThat(p.alerts().defaultMinScore()).isEqualTo(55);
                     assertThat(p.scheduler().mode()).isEqualTo(SchedulerMode.INTERNAL);
                     assertThat(p.telegram().globalRatePerSec()).isEqualTo(25);
+                    assertThat(p.telegram().newUsersPerHour()).isEqualTo(60);
                 });
     }
 }

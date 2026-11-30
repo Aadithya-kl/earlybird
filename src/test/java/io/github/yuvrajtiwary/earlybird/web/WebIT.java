@@ -39,6 +39,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 @IntegrationTest
 class WebIT {
 
+
     @Autowired ObjectProvider<BuildProperties> buildProperties;
     @Autowired PublicStatsRepository stats;
     @Autowired PublicData data;
@@ -187,6 +188,17 @@ class WebIT {
         assertThat(cors.statusCode()).isEqualTo(200);
         assertThat(cors.headers().firstValue("Access-Control-Allow-Origin")).hasValue("*");
         assertThat(cors.body()).startsWith("[");
+    }
+
+    /** Issue #56: card and logo URLs carry ?v=, so they're cached for a year; the stylesheet for a day. */
+    @Test
+    void versionedImagesAreCachedForAYear() throws Exception {
+        HttpResponse<String> card = get("/cards/welcome.png?v=2");
+        assertThat(card.statusCode()).isEqualTo(200);
+        assertThat(card.headers().firstValue("Cache-Control")).get().asString()
+                .contains("max-age=31536000", "public", "immutable");
+        assertThat(get("/style.css").headers().firstValue("Cache-Control")).get().asString()
+                .contains("max-age=86400").doesNotContain("immutable");
     }
 
     private HttpResponse<String> get(String path, String... headers) throws Exception {

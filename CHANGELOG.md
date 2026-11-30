@@ -17,6 +17,19 @@ for it. See [CONTRIBUTING.md](CONTRIBUTING.md#versions-and-the-changelog).
 ### Added
 - `/status` shows the running version and links the short commit hash to GitHub when build metadata is available
   ([#26](https://github.com/yuvrajtiwary-bitmesraece/earlybird/issues/26)).
+
+## [1.3.0] - 2026-11-30
+
+### Added
+- Limits that keep the free-tier service up as traffic grows ([#56](https://github.com/yuvrajtiwary-bitmesraece/earlybird/issues/56)):
+  - per-address and daily limits on the website, API and images;
+  - year-long caching for versioned images;
+  - resumes read one at a time;
+  - at most `NEW_USERS_PER_HOUR` new users an hour.
+- Crash visibility ([#54](https://github.com/yuvrajtiwary-bitmesraece/earlybird/issues/54)):
+  - the admin is told when the app restarted after dying without a clean shutdown;
+  - `/actuator/prometheus`, behind `METRICS_TOKEN`, shows memory (including resident memory), garbage collection
+    and uptime.
 - The bot has a profile photo, a short description for its profile page and shared links, and a description in an
   empty chat, so it no longer looks blank before Start
   ([#41](https://github.com/yuvrajtiwary-bitmesraece/earlybird/issues/41)).
@@ -37,6 +50,13 @@ for it. See [CONTRIBUTING.md](CONTRIBUTING.md#versions-and-the-changelog).
 - The welcome message says "hundreds of tech companies" instead of a count that had gone out of date.
 
 ### Fixed
+- The process stays inside Render's 512 MB: the heap is capped at 40% of memory (was 60%), native buffers at 64 MB,
+  and glibc uses at most 2 malloc arenas. Before, the heap could grow until Render killed the container without
+  a word ([#63](https://github.com/yuvrajtiwary-bitmesraece/earlybird/issues/63)).
+- A deploy no longer fails when Maven Central rate-limits the image build: each Maven step in the Dockerfile tries
+  again after 30, 60 and 120 seconds ([#49](https://github.com/yuvrajtiwary-bitmesraece/earlybird/issues/49)).
+- Ticks left `running` when the process died are marked `failed` after 10 minutes, so tick history and the
+  failed-ticks alert see them ([#7](https://github.com/yuvrajtiwary-bitmesraece/earlybird/issues/7)).
 - Jobs asking for 2+ years no longer reach people with under a year
   ([#50](https://github.com/yuvrajtiwary-bitmesraece/earlybird/issues/50)):
   - a requirement stated late in a long posting reaches the tagger, and is read from the text if the model misses
@@ -44,7 +64,7 @@ for it. See [CONTRIBUTING.md](CONTRIBUTING.md#versions-and-the-changelog).
   - a stated minimum now decides even when a posting is also tagged fresher-friendly.
 - Locations such as "Indianapolis, IN" and "Indiana, United States" no longer count as India, so nightly catch-up
   doesn't spend Gemini calls on them and they don't make a board's checks more frequent
-  ([#24](https://github.com/yuvrajtiwary-bitmesraece/earlybird/issues/24)).
+  ([#24](https://github.com/yuvrajtiwary-bitmesraece/earlybird/issues/24); thanks @Aadithya-kl).
 
 ## [1.2.0] - 2026-11-29
 
@@ -110,7 +130,8 @@ The first production release, live since 27 November 2026 on Render.
 - Render no longer restarts the app while the database pool is busy
   ([#8](https://github.com/yuvrajtiwary-bitmesraece/earlybird/issues/8)).
 
-[Unreleased]: https://github.com/yuvrajtiwary-bitmesraece/earlybird/compare/v1.2.0...HEAD
+[Unreleased]: https://github.com/yuvrajtiwary-bitmesraece/earlybird/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/yuvrajtiwary-bitmesraece/earlybird/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/yuvrajtiwary-bitmesraece/earlybird/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/yuvrajtiwary-bitmesraece/earlybird/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/yuvrajtiwary-bitmesraece/earlybird/releases/tag/v1.0.0

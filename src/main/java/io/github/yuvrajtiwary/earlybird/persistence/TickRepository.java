@@ -34,6 +34,19 @@ public class TickRepository {
                 .single();
     }
 
+    /**
+     * Ticks still {@code running} that started before {@code before}: their process died mid-tick, so they will
+     * never finish. Marking them failed lets tick history and the failed-ticks alert see them (issue #7).
+     *
+     * @return how many were marked
+     */
+    public int failOrphans(Instant before, Instant now) {
+        return jdbc.sql("update ticks set status = 'failed', finished_at = :now where status = 'running' and started_at < :before")
+                .param("now", Sql.ts(now))
+                .param("before", Sql.ts(before))
+                .update();
+    }
+
     public void finish(long id, Instant finishedAt, int boardsChecked, int boardsFailed, int newPostings,
             int closedPostings, Status status) {
         jdbc.sql("""
