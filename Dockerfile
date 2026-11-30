@@ -31,9 +31,13 @@ USER earlybird
 
 # Sized for Render's free instance: 512 MB and a tenth of a CPU (spec section 4). TieredStopAtLevel=1 keeps
 # only the quick JIT compiler: less compiling on a tenth of a CPU.
+# Memory (issue #63): production uses ~120 MB outside the heap, so the heap gets 40% (~205 MB, over 3x what it holds
+# after a collection) and native buffers 64 MB, keeping the whole process well under 512 MB; above that Render kills
+# it without a word. MALLOC_ARENA_MAX stops glibc from giving busy threads malloc arenas of their own.
 ENV GIT_COMMIT=${GIT_COMMIT} \
     SPRING_PROFILES_ACTIVE=prod \
-    JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=60 -XX:+UseSerialGC -XX:MaxMetaspaceSize=160m -XX:ReservedCodeCacheSize=48m -Xss512k -XX:+ExitOnOutOfMemoryError -XX:TieredStopAtLevel=1"
+    MALLOC_ARENA_MAX=2 \
+    JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=40 -XX:MaxDirectMemorySize=64m -XX:+UseSerialGC -XX:MaxMetaspaceSize=160m -XX:ReservedCodeCacheSize=48m -Xss512k -XX:+ExitOnOutOfMemoryError -XX:TieredStopAtLevel=1"
 EXPOSE 8080
 # Render sets PORT; application.yml binds server.port to it. Native access is for Kafka's zstd library.
 # Boot's extract keeps the uber jar's name, so the application layer holds earlybird.jar (pom.xml's finalName).
