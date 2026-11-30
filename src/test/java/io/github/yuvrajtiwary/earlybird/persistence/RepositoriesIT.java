@@ -451,4 +451,25 @@ class RepositoriesIT {
         assertThat(boards.findDue(Instant.now(), 2)).extracting(Board::id).containsExactly(oldest.id(), middle.id());
         assertThat(boards.findDue(Instant.now(), 3)).extracting(Board::id).contains(newest.id());
     }
+
+    @Autowired AppRunRepository appRuns;
+
+    /** Issue #54: a run left without a clean stop is found and counted; a graceful stop marks it. */
+    @Test
+    void runsWithoutACleanShutdownAreFoundAndCounted() {
+        Instant now = Instant.now().truncatedTo(java.time.temporal.ChronoUnit.SECONDS);
+        long earlier = appRuns.start(now.minusSeconds(600), "1.2.0", "aaaaaaa");
+        long current = appRuns.start(now, "1.2.0", "bbbbbbb");
+
+        assertThat(appRuns.previous(current)).get().satisfies(run -> {
+            assertThat(run.id()).isEqualTo(earlier);
+            assertThat(run.stoppedAt()).isNull();
+        });
+        int before = appRuns.endedWithoutShutdown(now.minusSeconds(3600), current);
+        appRuns.stop(earlier, now);
+
+        assertThat(appRuns.previous(current)).get().extracting(AppRunRepository.AppRun::stoppedAt).isEqualTo(now);
+        assertThat(appRuns.endedWithoutShutdown(now.minusSeconds(3600), current)).isEqualTo(before - 1);
+        appRuns.stop(current, now); // leave nothing behind that looks like a crash
+    }
 }

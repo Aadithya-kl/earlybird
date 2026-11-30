@@ -42,6 +42,16 @@ class OpsConfig {
         return g == null ? postgres : new RedisLock(redis.getObject(), g, postgres);
     }
 
+    /** Records each run, so one that never shut down cleanly is reported (issue #54). */
+    @Bean
+    AppRuns appRuns(io.github.yuvrajtiwary.earlybird.persistence.AppRunRepository runs, AdminNotifier admin,
+            Clock clock, ObjectProvider<org.springframework.boot.info.BuildProperties> build,
+            org.springframework.core.env.Environment environment) {
+        var info = build.getIfAvailable();
+        return new AppRuns(runs, admin, clock, info == null ? null : info.getVersion(),
+                environment.getProperty("info.app.commit"), AppRuns.SETTLE);
+    }
+
     /** {@code /actuator/prometheus} behind {@code METRICS_TOKEN} (spec; issue #54). */
     @Bean
     MetricsAccess metricsAccess(EarlyBirdProperties properties) {
