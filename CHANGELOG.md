@@ -14,6 +14,10 @@ for it. See [CONTRIBUTING.md](CONTRIBUTING.md#versions-and-the-changelog).
 
 ## [Unreleased]
 
+### Added
+- `/status` shows the running version and links the short commit hash to GitHub when build metadata is available
+  ([#26](https://github.com/yuvrajtiwary-bitmesraece/earlybird/issues/26)).
+
 ## [1.3.0] - 2026-11-30
 
 ### Added

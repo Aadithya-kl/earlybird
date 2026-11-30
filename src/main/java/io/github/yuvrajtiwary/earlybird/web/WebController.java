@@ -3,6 +3,9 @@ package io.github.yuvrajtiwary.earlybird.web;
 import io.github.yuvrajtiwary.earlybird.config.ConditionalOnRole;
 import io.github.yuvrajtiwary.earlybird.config.EarlyBirdProperties;
 import io.github.yuvrajtiwary.earlybird.config.Role;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.boot.info.BuildProperties;
+import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -18,10 +21,15 @@ class WebController {
 
     private final PublicData data;
     private final String botUsername;
+    private final ObjectProvider<BuildProperties> buildProperties;
+    private final Environment environment;
 
-    WebController(PublicData data, EarlyBirdProperties properties) {
+    WebController(PublicData data, EarlyBirdProperties properties, ObjectProvider<BuildProperties> buildProperties,
+            Environment environment) {
         this.data = data;
         this.botUsername = properties.telegram().botUsername();
+        this.buildProperties = buildProperties;
+        this.environment = environment;
     }
 
     @ModelAttribute
@@ -59,6 +67,18 @@ class WebController {
     @GetMapping("/status")
     String status(Model model) {
         model.addAttribute("status", data.status());
+        BuildProperties build = buildProperties.getIfAvailable();
+        addBuildMetadata(model, build == null ? null : build.getVersion(), environment.getProperty("info.app.commit"));
         return "status";
+    }
+
+    static void addBuildMetadata(Model model, String version, String commit) {
+        if (version != null && !version.isBlank()) {
+            model.addAttribute("buildVersion", version);
+        }
+        if (commit != null && commit.matches("(?i)[0-9a-f]{7,40}")) {
+            model.addAttribute("buildCommit", commit.substring(0, 7));
+            model.addAttribute("buildCommitUrl", GITHUB + "/commit/" + commit);
+        }
     }
 }
