@@ -52,10 +52,14 @@ class OpsConfig {
                 environment.getProperty("info.app.commit"), AppRuns.SETTLE);
     }
 
-    /** {@code /actuator/prometheus} behind {@code METRICS_TOKEN} (spec; issue #54). */
+    /**
+     * {@code /actuator/prometheus} behind {@code METRICS_TOKEN} (spec; issue #54). A filter is created while the web
+     * server starts, so it must not take the settings directly: that would bind them before the integration tests
+     * point Telegram, the boards and Gemini at their fakes. The provider resolves them on the first request.
+     */
     @Bean
-    MetricsAccess metricsAccess(EarlyBirdProperties properties) {
-        return new MetricsAccess(properties.metricsToken());
+    MetricsAccess metricsAccess(ObjectProvider<EarlyBirdProperties> properties) {
+        return new MetricsAccess(() -> properties.getObject().metricsToken());
     }
 
     /** Resident memory, the figure a container's memory limit counts (issue #54). */

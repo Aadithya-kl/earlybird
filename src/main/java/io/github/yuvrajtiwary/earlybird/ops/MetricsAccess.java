@@ -11,6 +11,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
+import java.util.function.Supplier;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
@@ -22,10 +23,15 @@ class MetricsAccess extends OncePerRequestFilter {
 
     static final String PATH = "/actuator/prometheus";
 
-    private final byte[] token;
+    private final Supplier<String> configuredToken;
 
-    MetricsAccess(String token) {
-        this.token = token == null || token.isBlank() ? null : token.getBytes(StandardCharsets.UTF_8);
+    /**
+     * The token is read on each request, not here: servlet filters are built while the web server starts, before
+     * the rest of the application, and reading settings that early binds them before tests (and anything else
+     * registered later) have added their values.
+     */
+    MetricsAccess(Supplier<String> token) {
+        this.configuredToken = token;
     }
 
     @Override
@@ -36,7 +42,8 @@ class MetricsAccess extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
-        if (token == null) {
+        String configured = configuredToken.get();
+        if (configured == null || configured.isBlank()) {
             response.sendError(HttpServletResponse.SC_NOT_FOUND);
             return;
         }
@@ -44,7 +51,7 @@ class MetricsAccess extends OncePerRequestFilter {
         byte[] given = header != null && header.startsWith("Bearer ")
                 ? header.substring("Bearer ".length()).strip().getBytes(StandardCharsets.UTF_8)
                 : new byte[0];
-        if (!MessageDigest.isEqual(token, given)) {
+        if (!MessageDigest.isEqual(configured.getBytes(StandardCharsets.UTF_8), given)) {
             response.setHeader("WWW-Authenticate", "Bearer");
             response.sendError(HttpServletResponse.SC_UNAUTHORIZED);
             return;

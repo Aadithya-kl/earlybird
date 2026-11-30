@@ -30,7 +30,7 @@ class MetricsAccessTest {
 
     @Test
     void onlyTheRightBearerTokenGetsThrough() throws Exception {
-        MetricsAccess filter = new MetricsAccess("s3cret");
+        MetricsAccess filter = new MetricsAccess(() -> "s3cret");
 
         assertThat(call(filter, MetricsAccess.PATH, null).getStatus()).isEqualTo(401);
         assertThat(call(filter, MetricsAccess.PATH, "Bearer wrong").getStatus()).isEqualTo(401);
@@ -41,8 +41,8 @@ class MetricsAccessTest {
 
     @Test
     void withoutATokenTheEndpointDoesNotExist() throws Exception {
-        assertThat(call(new MetricsAccess(""), MetricsAccess.PATH, "Bearer ").getStatus()).isEqualTo(404);
-        assertThat(call(new MetricsAccess(null), MetricsAccess.PATH, null).getStatus()).isEqualTo(404);
+        assertThat(call(new MetricsAccess(() -> ""), MetricsAccess.PATH, "Bearer ").getStatus()).isEqualTo(404);
+        assertThat(call(new MetricsAccess(() -> null), MetricsAccess.PATH, null).getStatus()).isEqualTo(404);
     }
 
     @Test
