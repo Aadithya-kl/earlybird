@@ -14,6 +14,8 @@ for it. See [CONTRIBUTING.md](CONTRIBUTING.md#versions-and-the-changelog).
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-11-30
+
 ### Added
 - Limits that keep the free-tier service up as traffic grows ([#56](https://github.com/yuvrajtiwary-bitmesraece/earlybird/issues/56)):
   - per-address and daily limits on the website, API and images;
@@ -124,7 +126,8 @@ The first production release, live since 27 November 2026 on Render.
 - Render no longer restarts the app while the database pool is busy
   ([#8](https://github.com/yuvrajtiwary-bitmesraece/earlybird/issues/8)).
 
-[Unreleased]: https://github.com/yuvrajtiwary-bitmesraece/earlybird/compare/v1.2.0...HEAD
+[Unreleased]: https://github.com/yuvrajtiwary-bitmesraece/earlybird/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/yuvrajtiwary-bitmesraece/earlybird/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/yuvrajtiwary-bitmesraece/earlybird/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/yuvrajtiwary-bitmesraece/earlybird/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/yuvrajtiwary-bitmesraece/earlybird/releases/tag/v1.0.0
