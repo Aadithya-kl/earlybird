@@ -47,6 +47,8 @@ for it. See [CONTRIBUTING.md](CONTRIBUTING.md#versions-and-the-changelog).
 - The process stays inside Render's 512 MB: the heap is capped at 40% of memory (was 60%), native buffers at 64 MB,
   and glibc uses at most 2 malloc arenas. Before, the heap could grow until Render killed the container without
   a word ([#63](https://github.com/yuvrajtiwary-bitmesraece/earlybird/issues/63)).
+- A deploy no longer fails when Maven Central rate-limits the image build: each Maven step in the Dockerfile tries
+  again after 30, 60 and 120 seconds ([#49](https://github.com/yuvrajtiwary-bitmesraece/earlybird/issues/49)).
 - Ticks left `running` when the process died are marked `failed` after 10 minutes, so tick history and the
   failed-ticks alert see them ([#7](https://github.com/yuvrajtiwary-bitmesraece/earlybird/issues/7)).
 - Jobs asking for 2+ years no longer reach people with under a year

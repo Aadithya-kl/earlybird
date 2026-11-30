@@ -10,11 +10,23 @@ FROM --platform=$BUILDPLATFORM eclipse-temurin:25-jdk AS build
 WORKDIR /src
 COPY .mvn/ .mvn/
 COPY mvnw pom.xml ./
+# Maven Central sometimes answers 429 to GitHub's shared runners, and the cache below starts empty on each of them
+# (issue #49). Trying again a little later gets through, so each Maven step gets three more tries.
 # Dependencies in their own layer, so source-only changes don't download them again.
-RUN --mount=type=cache,target=/root/.m2 ./mvnw -B -ntp -q dependency:resolve dependency:resolve-plugins
+RUN --mount=type=cache,target=/root/.m2 \
+    for pause in 30 60 120 none; do \
+      ./mvnw -B -ntp -q dependency:resolve dependency:resolve-plugins && break; \
+      [ "$pause" = none ] && exit 1; \
+      echo "Maven download failed; trying again in $pause s (issue #49)"; sleep "$pause"; \
+    done
 COPY src/ src/
 # Tests ran in CI before this image is built.
-RUN --mount=type=cache,target=/root/.m2 ./mvnw -B -ntp -q -DskipTests package \
+RUN --mount=type=cache,target=/root/.m2 \
+    for pause in 30 60 120 none; do \
+      ./mvnw -B -ntp -q -DskipTests package && break; \
+      [ "$pause" = none ] && exit 1; \
+      echo "Maven build failed; trying again in $pause s (issue #49)"; sleep "$pause"; \
+    done \
     && java -Djarmode=tools -jar target/earlybird.jar extract --layers --destination target/extracted
 
 FROM eclipse-temurin:25-jre
